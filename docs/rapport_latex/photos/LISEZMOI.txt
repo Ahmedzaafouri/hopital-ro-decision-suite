@@ -1,0 +1,3 @@
+Déposer ici une photo par membre, nommée exactement :
+membre1.jpg ... membre7.jpg (ou .png), format portrait ~3,5 x 4,5 cm.
+Tant qu une photo manque, un cadre "Photo d identite" s affiche sur la page de garde.

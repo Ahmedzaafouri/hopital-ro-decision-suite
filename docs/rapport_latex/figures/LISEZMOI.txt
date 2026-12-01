@@ -1,0 +1,2 @@
+Graphiques exportes depuis l IHM (Plotly) et captures d ecran, en PNG haute resolution.
+Noms suggeres : gantt_s1.png, stocks_s1.png, duaux_s1.png, ihm_import.png, ihm_dashboard.png, ihm_comparateur.png

@@ -1,0 +1,49 @@
+% =============================================================================
+%  Section 2 — Module 3 : allocation des budgets et des équipements (PL) — PROPRIÉTAIRE : Membre 2
+%  Seul Membre 2 modifie ce fichier. Supprimer le bloc \reserve une fois rédigé.
+%  Notation : utiliser EXACTEMENT les symboles de la spécification (section 5.1)
+%  pour que le rapport et le code gurobipy soient alignés.
+% =============================================================================
+\section{Module 3 : allocation des budgets et des équipements (PL)}
+\label{sec:m3}
+
+\reserve{Membre 2}{Formulation complète du programme linéaire : variables $p_s, b_s, u_{e,s}, b_{\pharma}, \sigma^{\min}_s$, objectif $\max Z_3$, les six familles de contraintes nommées, puis l'analyse duale (prix duaux \texttt{Pi} et intervalles \texttt{SARHSLow}/\texttt{SARHSUp}).}
+
+\subsection{Rôle du module dans la cascade}
+% Entrées reçues de l'orchestrateur, sorties transmises, place dans la figure 1.
+
+\subsection{Ensembles, indices et paramètres}
+% Tableau symbole | signification | unité | colonne CSV d'origine.
+
+\subsection{Variables de décision}
+% Pour chaque variable : symbole, domaine ($\R_+$, aucune variable entière), nom dans le code.
+
+\subsection{Fonction objectif}
+% \begin{equation} ... \end{equation} puis interprétation de chaque terme.
+
+\subsection{Contraintes}
+% Une équation numérotée par famille, avec son nom de contrainte dans le code :
+% ct_budget_global, ct_cap_equip[e], ct_cout_service[s], ct_equip_service[e,s],
+% ct_pharma_min, ct_demande_min[s] (et la borne demande_max).
+
+\subsection{Implémentation sous \texttt{gurobipy}}
+% Taille du modèle (variables, contraintes) sur le jeu nominal, paramètres Gurobi,
+% traitement des cas infaisables, prise en compte de ScenarioConfig.
+
+\subsection{Validation et résultats sur le scénario nominal}
+% Tableau des prix duaux attendu par l'analyse comparative (section 5) :
+\begin{table}[H]
+\centering
+\caption{Prix duaux et domaines de validité (scénario nominal)}
+\label{tab:duaux_m3}
+\begin{tabular}{lccc}
+\toprule
+\textbf{Contrainte} & \textbf{Prix dual} & \textbf{SARHSLow} & \textbf{SARHSUp} \\
+\midrule
+Budget global (\texttt{ct\_budget\_global}) & \tbd & \tbd & \tbd \\
+Capacité IRM (\texttt{ct\_cap\_equip[IRM]}) & \tbd & \tbd & \tbd \\
+Capacité scanner (\texttt{ct\_cap\_equip[SCAN]}) & \tbd & \tbd & \tbd \\
+\bottomrule
+\end{tabular}
+\end{table}
+% Interprétation économique de chaque prix dual + vérification manuelle sur 2 services.

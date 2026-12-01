@@ -1,0 +1,37 @@
+% =============================================================================
+%  Section 3 — Module 1 : affectation des blocs opératoires et des gardes (PLNE) — PROPRIÉTAIRE : Membre 3
+%  Seul Membre 3 modifie ce fichier. Supprimer le bloc \reserve une fois rédigé.
+%  Notation : utiliser EXACTEMENT les symboles de la spécification (section 5.2)
+%  pour que le rapport et le code gurobipy soient alignés.
+% =============================================================================
+\section{Module 1 : affectation des blocs opératoires et des gardes (PLNE)}
+\label{sec:m1}
+
+\reserve{Membre 3}{Formulation du programme en nombres entiers : variables $x_{m,b,t}$, $y_{k,b,t}$ et $s^{\text{garde}}_{b,t}$, objectif $\max Z_1$, contraintes d'unicité, d'exclusivité, de qualification, de permanence des gardes, de plafond horaire et de repos post-garde ; prise en compte des indisponibilités et du paramètre \texttt{semaines\_bloquees\_electif} (lien 4).}
+
+\subsection{Rôle du module dans la cascade}
+% Entrées reçues de l'orchestrateur, sorties transmises, place dans la figure 1.
+
+\subsection{Ensembles, indices et paramètres}
+% Tableau symbole | signification | unité | colonne CSV d'origine.
+
+\subsection{Variables de décision}
+% Pour chaque variable : symbole, domaine ($\{0,1\}$ ou $\Z_+$), nom dans le code.
+
+\subsection{Fonction objectif}
+% \begin{equation} ... \end{equation} puis interprétation de chaque terme.
+
+\subsection{Contraintes}
+% Une équation numérotée par famille, avec son nom de contrainte dans le code :
+% unicité de l'acte, exclusivité du bloc, ubiquité/disponibilité, qualification
+% chirurgien et infirmiers, permanence des gardes (+ slack), plafond légal H^max_m,
+% repos après garde de nuit.
+
+\subsection{Implémentation sous \texttt{gurobipy}}
+% Taille du modèle (variables, contraintes) sur le jeu nominal, paramètres Gurobi,
+% traitement des cas infaisables, prise en compte de ScenarioConfig.
+
+\subsection{Validation et résultats sur le scénario nominal}
+% Nombre d'interventions planifiées / |K|, gap final, temps de résolution,
+% capture du diagramme de Gantt (figures/gantt_s1.png), vérification : aucun
+% chevauchement et aucun travail le matin suivant une garde de nuit.

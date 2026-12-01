@@ -1,0 +1,189 @@
+% =============================================================================
+%  Rapport du projet RO-RT3 — Suite intégrée d'aide à la décision hospitalière
+%  Fichier maître (coordination : Membre 7). Compiler avec pdfLaTeX sur Overleaf.
+%  Chaque section est dans sections/ : un fichier = un propriétaire (pas de
+%  conflit d'édition). Les photos d'identité vont dans photos/membreN.jpg.
+% =============================================================================
+\documentclass[11pt,a4paper]{article}
+
+% ---------------------------------------------------------------- Langue/police
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[french]{babel}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{csquotes}
+
+% ---------------------------------------------------------------- Mise en page
+\usepackage[a4paper,margin=2.3cm,headheight=14pt]{geometry}
+\usepackage{fancyhdr}
+\usepackage{enumitem}
+\usepackage{float}
+\usepackage{caption}
+\setlength{\parskip}{0.4em}
+
+% ---------------------------------------------------------------- Maths/tables
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{multirow}
+\usepackage{array}
+
+% ---------------------------------------------------------------- Figures
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,calc}
+\graphicspath{{figures/}{photos/}}
+
+% ---------------------------------------------------------------- Liens
+\usepackage{hyperref}
+\hypersetup{colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!50!black,
+  citecolor=blue!50!black,pdftitle={Projet RO-RT3 -- Aide à la décision hospitalière},
+  pdfauthor={Équipe RO-RT3}}
+
+% ---------------------------------------------------------------- Couleurs
+\definecolor{hopital}{RGB}{21,76,121}
+\definecolor{alerte}{RGB}{190,30,45}
+
+% ---------------------------------------------------------------- Macros projet
+% Valeur numérique à reporter depuis l'IHM / les tests (apparaît en rouge).
+\newcommand{\tbd}{\textcolor{alerte}{\textbf{?}}}
+% Bloc réservé à un membre : visible dans le PDF tant que la section est vide.
+\newcommand{\reserve}[2]{%
+  \par\noindent\fcolorbox{alerte}{alerte!5}{\parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule}{%
+  \textcolor{alerte}{\textbf{Section réservée au #1.}} #2}}\par}
+% Notation commune (identique au code gurobipy, cf. spécification section 5).
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\pharma}{\text{pharma}}
+
+% Photo d'identité : affiche un cadre si le fichier n'existe pas encore.
+\newcommand{\photo}[1]{%
+  \IfFileExists{photos/#1.jpg}{\includegraphics[width=2.6cm,height=3.3cm,keepaspectratio]{#1.jpg}}{%
+  \IfFileExists{photos/#1.png}{\includegraphics[width=2.6cm,height=3.3cm,keepaspectratio]{#1.png}}{%
+  \fbox{\parbox[c][3.1cm][c]{2.4cm}{\centering\footnotesize\color{gray}Photo\\d'identité}}}}}
+% Fiche membre : \membre{fichier photo}{Prénom NOM}{rôle}
+\newcommand{\membre}[3]{%
+  \begin{minipage}[t]{3.6cm}\centering
+    \photo{#1}\\[0.25em]
+    {\small\textbf{#2}}\\
+    {\footnotesize #3}
+  \end{minipage}}
+
+% ---------------------------------------------------------------- En-têtes
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small Projet RO-RT3}
+\fancyhead[R]{\small Aide à la décision hospitalière}
+\fancyfoot[C]{\thepage}
+
+% =============================================================================
+\begin{document}
+
+% ------------------------------------------------------------- Page de garde
+\begin{titlepage}
+  \centering
+  {\large \textsc{[Nom de l'Université]}}\\[0.2em]
+  {\normalsize [Nom de l'École / Faculté] --- [Département]}\\[0.2em]
+  {\normalsize Module : Recherche Opérationnelle --- RO-RT3}\\[1.6em]
+
+  \rule{\linewidth}{0.8pt}\\[0.8em]
+  {\LARGE\bfseries\color{hopital} Suite intégrée d'aide à la décision\\[0.2em]
+   pour la gestion d'un centre de santé régional\par}
+  \vspace{0.6em}
+  {\large Allocation des ressources (PL), planification des blocs et des gardes (PLNE)\\
+   et gestion des stocks périssables (PLM) sous Python et Gurobi\par}
+  \rule{\linewidth}{0.8pt}\\[1.4em]
+
+  {\large\bfseries Équipe projet}\\[0.9em]
+  % --- Compléter Prénom NOM de chaque membre et déposer photos/membreN.jpg ---
+  \membre{membre1}{Prénom NOM}{Membre 1 --- Architecte \& intégration}\hfill
+  \membre{membre2}{Ahmed ZAAFOURI}{Membre 2 --- Module 3 (PL)}\hfill
+  \membre{membre3}{Prénom NOM}{Membre 3 --- Module 1 (PLNE)}\hfill
+  \membre{membre4}{Prénom NOM}{Membre 4 --- Module 2 (PLM)}\\[1.2em]
+  \hspace*{\fill}%
+  \membre{membre5}{Prénom NOM}{Membre 5 --- Interface Streamlit}\hspace{1.2cm}%
+  \membre{membre6}{Prénom NOM}{Membre 6 --- DataViz \& KPIs}\hspace{1.2cm}%
+  \membre{membre7}{Majd MRIKA}{Membre 7 --- Scénarios, QA \& rapport}%
+  \hspace*{\fill}\\[1.8em]
+
+  \begin{tabular}{rl}
+    \textbf{Encadrant :} & [Titre Prénom NOM] \\
+    \textbf{Année universitaire :} & 2026--2027 \\
+    \textbf{Date de remise :} & 12 décembre 2026 \\
+  \end{tabular}
+  \vfill
+  {\small Code source, données et instructions de reproduction :
+   dépôt \texttt{hopital-ro-decision-suite} (version \texttt{v1.0-final}).}
+\end{titlepage}
+
+% ------------------------------------------------------------- Sommaire
+\tableofcontents
+\listoffigures
+\listoftables
+\clearpage
+
+% ------------------------------------------------------------- Les 6 rubriques
+\input{sections/1_introduction}          % Membre 7 (rédigée)
+\input{sections/2_module3_pl}            % Membre 2
+\input{sections/3_module1_plne}          % Membre 3
+\input{sections/4_module2_plm}           % Membre 4
+\input{sections/5_ihm_kpis_scenarios}    % Membres 5, 6, 7
+\input{sections/6_limites_perspectives}  % Membre 7 (rédigée)
+
+% ------------------------------------------------------------- Références
+\clearpage
+\begin{thebibliography}{9}
+\bibitem{gurobi} Gurobi Optimization, LLC. \emph{Gurobi Optimizer Reference Manual}.
+  \url{https://docs.gurobi.com}.
+\bibitem{hillier} F.~S. Hillier et G.~J. Lieberman. \emph{Introduction to Operations Research}.
+  McGraw-Hill.
+\bibitem{cardoen} B.~Cardoen, E.~Demeulemeester et J.~Beliën. Operating room planning and
+  scheduling: A literature review. \emph{European Journal of Operational Research},
+  201(3):921--932, 2010.
+\bibitem{burke} E.~K. Burke, P.~De Causmaecker, G.~Vanden Berghe et H.~Van Landeghem.
+  The state of the art of nurse rostering. \emph{Journal of Scheduling}, 7(6):441--499, 2004.
+\bibitem{nahmias} S.~Nahmias. Perishable inventory theory: A review.
+  \emph{Operations Research}, 30(4):680--708, 1982.
+\bibitem{birge} J.~R. Birge et F.~Louveaux. \emph{Introduction to Stochastic Programming}.
+  Springer, 2\textsuperscript{e} édition, 2011.
+\bibitem{bertsimas} D.~Bertsimas et M.~Sim. The price of robustness.
+  \emph{Operations Research}, 52(1):35--53, 2004.
+\end{thebibliography}
+
+% ------------------------------------------------------------- Annexes
+\appendix
+\section{Reproduction des résultats}
+\label{ann:repro}
+Depuis la racine du dépôt (Python 3.10 ou 3.11, licence Gurobi académique active) :
+\begin{verbatim}
+python -m venv .venv
+source .venv/bin/activate          # Windows : .venv\Scripts\activate
+pip install -r requirements.txt
+streamlit run app.py               # interface graphique
+RO_USE_MOCK=0 pytest tests/ -v -rs # tests unitaires et des 5 scénarios
+\end{verbatim}
+Les tirages aléatoires (absentéisme du scénario S5) utilisent la graine \texttt{42} :
+les chiffres de ce rapport sont reproductibles à l'identique sur la même version de Gurobi.
+
+\section{Répartition du travail}
+\begin{table}[H]
+\centering
+\caption{Contributions des membres de l'équipe}
+\begin{tabularx}{\linewidth}{lX}
+\toprule
+\textbf{Membre} & \textbf{Fichiers et contributions principales} \\
+\midrule
+Membre 1 & Architecture, \texttt{core/schemas.py}, \texttt{data\_loader.py}, \texttt{pipeline.py} (liens 1 à 4), mocks, intégration Git. \\
+Membre 2 & Module 3 (PL) : \texttt{models/module3\_pl.py}, prix duaux et analyse de sensibilité, section~\ref{sec:m3}. \\
+Membre 3 & Module 1 (PLNE) : \texttt{models/module1\_plne.py}, blocs, gardes et repos, section~\ref{sec:m1}. \\
+Membre 4 & Module 2 (PLM) : \texttt{models/module2\_plm.py}, stocks par âge et substitution sanguine, section~\ref{sec:m2}. \\
+Membre 5 & Interface Streamlit (\texttt{app.py}, \texttt{ui/}), import dynamique, comparateur, export. \\
+Membre 6 & Jeu de données nominal, \texttt{core/kpi\_calculator.py}, visualisations (\texttt{viz/}). \\
+Membre 7 & Scénarios (\texttt{data/scenarios/}), tests de bout en bout, analyse comparative, coordination du rapport. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\end{document}

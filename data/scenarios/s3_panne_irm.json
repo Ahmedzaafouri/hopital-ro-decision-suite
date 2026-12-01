@@ -1,0 +1,13 @@
+{
+  "nom_scenario": "S3 - Panne IRM (2 semaines)",
+  "facteur_budget": 1.0,
+  "facteur_demande_services": {},
+  "facteur_dispo_equipements": {
+    "IRM": 0.5
+  },
+  "facteur_cout_livraison": 1.0,
+  "taux_absenteisme_extra": 0.0,
+  "activer_boucle_feedback": false,
+  "time_limit_sec": 30,
+  "mip_gap": 0.01
+}
