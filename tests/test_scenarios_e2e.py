@@ -117,14 +117,15 @@ COLONNES = {
 COUTS_M2 = {"fixes", "achats", "stockage", "peremption", "rupture", "substitution"}
 
 # Libellés KPI. La spec (8.1) fixe les formules mais pas les clés du dict ;
-# integrations_interface.md (Membre 5) demande des libellés lisibles avec unité,
-# affichés tels quels par l'IHM. Libellés proposés, à valider avec le Membre 6.
+# integrations_interface.md (Membre 5) demande des libellés lisibles avec unité.
+# Les 3 premiers reprennent les libellés de kpi_calculator.py (branche m6) ;
+# les autres KPIs de 8.1 n'y existent pas encore : libellés proposés au Membre 6.
 KPI_KEYS = {
     "blocs": "Occupation des blocs (%)",
-    "chir": "Satisfaction chirurgicale (%)",
+    "chir": "Interventions planifiées (%)",
+    "equite": "Écart-type des heures par membre du personnel (h)",
     "peremption": "Perte par péremption (%)",
     "stock": "Satisfaction logistique (%)",
-    "equite": "Équité de charge (h)",
 }
 
 

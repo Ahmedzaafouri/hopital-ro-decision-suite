@@ -1,2 +1,11 @@
-Graphiques exportes depuis l IHM (Plotly) et captures d ecran, en PNG haute resolution.
-Noms suggeres : gantt_s1.png, stocks_s1.png, duaux_s1.png, ihm_import.png, ihm_dashboard.png, ihm_comparateur.png
+Graphiques exportés depuis l'IHM (Plotly) et captures d'écran, en PNG haute résolution.
+Liste demandée au Membre 5 (à faire quand le pipeline tourne avec les vrais solveurs) :
+
+  1. ihm_import.png          Page 1 après « Charger le jeu nominal », aperçu des tables
+  2. ihm_scenarios.png       Page 2, preset s2_epidemie chargé (curseurs visibles)
+  3. ihm_dashboard_global.png Page 3, onglet « Vue globale », scénario S1
+  4. ihm_m3_duaux.png        Onglet « M3 Ressources », S1, graphique des prix duaux
+  5. gantt_s1.png            Onglet « M1 Blocs & Gardes », S1, diagramme de Gantt
+  6. stocks_s1.png           Onglet M2, S1, produit SANG_O_NEG
+  7. ihm_alerte_s2.png       S2 avec alerte de rupture et rétroaction activée
+  8. ihm_comparateur.png     Comparateur avec les 5 scénarios S1 à S5

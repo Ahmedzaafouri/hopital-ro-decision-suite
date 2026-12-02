@@ -91,6 +91,17 @@ d'attribuer chaque écart de résultat à la perturbation étudiée. Tous les mo
 résolus avec une limite de $30$\,s et un écart d'optimalité relatif de $1\,\%$ ; le
 tirage de l'absentéisme utilise la graine $42$.
 
+Deux séries de tests automatiques encadrent ces expériences. Avant toute
+résolution, \texttt{tests/test\_contrat\_donnees.py} vérifie que le jeu de données
+respecte le contrat de la section~4 de la spécification : noms et types des colonnes,
+valeurs autorisées, cohérence entre fichiers, présence des éléments dont dépendent
+les scénarios (poche O$-$, postes de garde, interventions urgentes et électives) et
+conditions nécessaires de faisabilité. Après résolution,
+\texttt{tests/test\_scenarios\_e2e.py} exécute la chaîne complète sur les cinq
+scénarios et contrôle la validité des solutions (aucun soignant à deux endroits, repos
+après une garde de nuit, capacités respectées), la cohérence des quatre liens et
+l'exactitude des indicateurs, recalculés indépendamment.
+
 \begin{table}[H]
 \centering
 \caption{Les cinq scénarios de référence}
