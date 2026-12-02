@@ -1,9 +1,9 @@
-prod_id,nom_produit,categorie,stock_initial,stock_securite,delai_livraison_semaines,cout_unitaire,duree_conservation_semaines,fournisseur
-MED001,Sérum physiologique 500 ml,Consommable,1200,250,1,2.8,24,PharmaNord
-MED002,Gants stériles,Consommable,900,200,1,1.2,52,MedSupply
-MED003,Antibiotique injectable A,Médicament,420,100,2,18.5,18,PharmaNord
-MED004,Anesthésique injectable,Médicament,260,70,2,32.0,12,PharmaCare
-MED005,Produit de contraste,Imagerie,180,45,2,85.0,10,ImagingMed
-MED006,Poche de sang O+,Produit sanguin,90,25,0,120.0,1,Banque du sang
-MED007,Poche de sang A+,Produit sanguin,75,20,0,120.0,1,Banque du sang
-MED008,Masques chirurgicaux,Consommable,2500,500,1,0.35,52,MedSupply
+prod_id,nom,categorie,duree_vie_semaines,cout_fixe_livraison,cout_unitaire,cout_stockage,penalite_peremption,volume_unitaire,stock_securite,stock_initial_age1
+SANG_O_NEG,Poches Sang O-,SANG,5,350.0,95.0,4.0,150.0,0.5,6,12
+SANG_O_POS,Poches Sang O+,SANG,5,350.0,85.0,4.0,150.0,0.5,10,20
+SANG_A_POS,Poches Sang A+,SANG,5,350.0,85.0,4.0,150.0,0.5,8,16
+SANG_B_POS,Poches Sang B+,SANG,5,350.0,85.0,4.0,150.0,0.5,4,8
+PLAQ_STD,Concentré plaquettaire,SANG,1,250.0,210.0,6.0,300.0,0.4,0,0
+ANESTH_PROP,Propofol 200 mg (flacon),MEDICAMENT,8,150.0,12.0,0.5,20.0,0.05,30,80
+ANTIBIO_CEFA,Céfazoline 1 g (flacon),MEDICAMENT,8,120.0,6.0,0.3,10.0,0.05,40,100
+HEPARINE,Héparine 5000 UI (ampoule),MEDICAMENT,8,120.0,9.0,0.3,15.0,0.05,30,60

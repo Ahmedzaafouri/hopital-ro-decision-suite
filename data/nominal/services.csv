@@ -1,7 +1,5 @@
-service_id,nom_service,cout_patient,cout_pharma_patient,poids_priorite,demande_min,demande_max,besoin_IRM_h,besoin_Scanner_h,besoin_Radiologie_h,besoin_Echographie_h,besoin_Laboratoire_h
-URG,Urgences,420,85,1.5,180,320,0.015,0.02,0.03,0.01,0.08
-CARD,Cardiologie,780,160,1.35,70,130,0.08,0.025,0.02,0.035,0.06
-CHIR,Chirurgie,1250,280,1.45,55,105,0.015,0.035,0.015,0.01,0.045
-MAT,Maternité,690,130,1.25,65,120,0.0,0.01,0.015,0.04,0.035
-ONC,Oncologie,980,310,1.6,45,90,0.025,0.015,0.01,0.01,0.07
-PED,Pédiatrie,510,95,1.2,80,150,0.01,0.01,0.02,0.025,0.05
+service_id,nom,cout_patient,cout_pharma_patient,poids_priorite,demande_min,demande_max,besoin_IRM_h,besoin_SCAN_h
+URG,Urgences,380.0,20.0,1.0,600,950,0.02,0.12
+CARD,Cardiologie,1500.0,38.0,1.4,100,180,0.5,0.3
+PED,Pédiatrie,520.0,9.5,1.2,200,350,0.08,0.06
+CHIR,Chirurgie,2600.0,114.0,3.0,40,70,0.4,0.5

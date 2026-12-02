@@ -1,26 +1,13 @@
 {
-  "nom_etablissement": "Centre Hospitalier Régional de Démonstration",
-  "horizon_semaines": 4,
-  "nombre_jours_semaine": 7,
-  "nombre_creneaux_jour": 3,
-  "duree_creneaux_h": {
-    "M": 6,
-    "A": 6,
-    "N": 12
-  },
-  "heure_debut_creneaux": {
-    "M": 8,
-    "A": 14,
-    "N": 20
-  },
-  "n_bloc_rooms": 4,
+  "nom_etablissement": "Centre Hospitalier Régional (jeu fictif de démonstration)",
   "budget_total_mensuel": 850000.0,
-  "budget_pharma_max": 180000.0,
-  "taux_interet_stock": 0.02,
-  "cout_livraison_base": 350.0,
-  "jours_securite_stock": 7,
-  "date_debut_horizon": "2027-01-04",
-  "devise": "TND",
-  "unite_temps": "heure",
-  "note": "Jeu de données fictif de démonstration, à adapter au modèle exact des solveurs."
+  "capacite_chambre_froide": 500.0,
+  "horizon_semaines": 4,
+  "penalite_substitution_sang": 25.0,
+  "penalite_rupture_stock": 5000.0,
+  "penalite_depassement_budget": 10000.0,
+  "seuil_priorite_urgence": 8,
+  "gurobi_time_limit_sec": 30,
+  "gurobi_mip_gap": 0.01,
+  "date_reference": "2026-12-01 08:00"
 }

@@ -1,13 +1,61 @@
-acte_id,service_id,type_acte,specialite,duree_h,priorite,date_souhaitee,chirurgien_requis
-ACT001,CHIR,M,Chirurgie générale,2.0,1,2027-01-04,CHIR01
-ACT002,CHIR,A,Orthopédie,2.5,2,2027-01-04,CHIR01
-ACT003,MAT,M,Gynécologie,1.5,1,2027-01-05,CHIR01
-ACT004,CHIR,A,Urologie,2.0,2,2027-01-06,CHIR01
-ACT005,CHIR,M,Chirurgie générale,3.0,1,2027-01-07,CHIR01
-ACT006,MAT,A,Gynécologie,1.5,2,2027-01-08,CHIR01
-ACT007,CHIR,M,Orthopédie,2.5,1,2027-01-11,CHIR01
-ACT008,CHIR,A,Urologie,2.0,2,2027-01-12,CHIR01
-ACT009,CHIR,M,Chirurgie générale,2.0,1,2027-01-13,CHIR01
-ACT010,MAT,A,Gynécologie,1.5,2,2027-01-14,CHIR01
-ACT011,CHIR,M,Orthopédie,3.0,1,2027-01-18,CHIR01
-ACT012,CHIR,A,Chirurgie générale,2.0,2,2027-01-19,CHIR01
+acte_id,type_acte,specialite_requise,priorite,nb_infirmiers,creneau_min,creneau_max
+ACT_001,Appendicectomie,CHIR_GEN,6,1,0,41
+ACT_002,Cholécystectomie,CHIR_GEN,5,1,21,62
+ACT_003,Hernie inguinale,CHIR_GEN,5,1,42,83
+ACT_004,Pontage coronarien,CHIR_CARD,8,2,0,41
+ACT_005,Thyroïdectomie,CHIR_GEN,5,1,21,62
+ACT_006,Laparotomie exploratrice,CHIR_GEN,7,2,0,41
+ACT_007,Appendicectomie,CHIR_GEN,8,1,0,41
+ACT_008,Remplacement valvulaire,CHIR_CARD,9,2,0,20
+ACT_009,Hernie inguinale,CHIR_GEN,2,1,42,83
+ACT_010,Colectomie,CHIR_GEN,8,2,0,41
+ACT_011,Thyroïdectomie,CHIR_GEN,2,1,21,62
+ACT_012,Pose de pacemaker,CHIR_CARD,6,1,42,83
+ACT_013,Appendicectomie,CHIR_GEN,10,1,0,20
+ACT_014,Cholécystectomie,CHIR_GEN,4,1,21,62
+ACT_015,Hernie inguinale,CHIR_GEN,4,1,42,83
+ACT_016,Angioplastie,CHIR_CARD,3,1,0,41
+ACT_017,Thyroïdectomie,CHIR_GEN,4,1,21,62
+ACT_018,Laparotomie exploratrice,CHIR_GEN,10,2,0,20
+ACT_019,Appendicectomie,CHIR_GEN,7,1,0,41
+ACT_020,Pontage coronarien,CHIR_CARD,10,2,0,20
+ACT_021,Hernie inguinale,CHIR_GEN,1,1,42,83
+ACT_022,Colectomie,CHIR_GEN,7,2,0,41
+ACT_023,Thyroïdectomie,CHIR_GEN,6,1,21,62
+ACT_024,Remplacement valvulaire,CHIR_CARD,6,2,42,83
+ACT_025,Appendicectomie,CHIR_GEN,9,1,0,20
+ACT_026,Cholécystectomie,CHIR_GEN,3,1,21,62
+ACT_027,Hernie inguinale,CHIR_GEN,3,1,42,83
+ACT_028,Pose de pacemaker,CHIR_CARD,8,1,0,41
+ACT_029,Thyroïdectomie,CHIR_GEN,3,1,21,62
+ACT_030,Laparotomie exploratrice,CHIR_GEN,10,2,0,20
+ACT_031,Appendicectomie,CHIR_GEN,6,1,0,41
+ACT_032,Angioplastie,CHIR_CARD,5,1,21,62
+ACT_033,Hernie inguinale,CHIR_GEN,5,1,42,83
+ACT_034,Colectomie,CHIR_GEN,6,2,0,41
+ACT_035,Thyroïdectomie,CHIR_GEN,5,1,21,62
+ACT_036,Pontage coronarien,CHIR_CARD,7,2,0,41
+ACT_037,Appendicectomie,CHIR_GEN,8,1,0,41
+ACT_038,Cholécystectomie,CHIR_GEN,7,1,0,41
+ACT_039,Hernie inguinale,CHIR_GEN,2,1,42,83
+ACT_040,Remplacement valvulaire,CHIR_CARD,8,2,0,41
+ACT_041,Thyroïdectomie,CHIR_GEN,2,1,21,62
+ACT_042,Laparotomie exploratrice,CHIR_GEN,9,2,0,20
+ACT_043,Appendicectomie,CHIR_GEN,10,1,0,20
+ACT_044,Pose de pacemaker,CHIR_CARD,5,1,21,62
+ACT_045,Hernie inguinale,CHIR_GEN,4,1,42,83
+ACT_046,Colectomie,CHIR_GEN,5,2,0,41
+ACT_047,Thyroïdectomie,CHIR_GEN,4,1,21,62
+ACT_048,Angioplastie,CHIR_CARD,7,1,0,41
+ACT_049,Appendicectomie,CHIR_GEN,7,1,0,41
+ACT_050,Cholécystectomie,CHIR_GEN,6,1,21,62
+ACT_051,Hernie inguinale,CHIR_GEN,1,1,42,83
+ACT_052,Pontage coronarien,CHIR_CARD,9,2,0,20
+ACT_053,Thyroïdectomie,CHIR_GEN,6,1,21,62
+ACT_054,Laparotomie exploratrice,CHIR_GEN,8,2,0,41
+ACT_055,Appendicectomie,CHIR_GEN,9,1,0,20
+ACT_056,Remplacement valvulaire,CHIR_CARD,5,2,21,62
+ACT_057,Hernie inguinale,CHIR_GEN,3,1,42,83
+ACT_058,Colectomie,CHIR_GEN,9,2,0,20
+ACT_059,Thyroïdectomie,CHIR_GEN,3,1,21,62
+ACT_060,Pose de pacemaker,CHIR_CARD,7,1,0,41

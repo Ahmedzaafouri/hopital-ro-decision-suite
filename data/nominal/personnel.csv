@@ -1,17 +1,26 @@
-staff_id,nom,role,specialite,heures_max_mois,service_id,cout_horaire
-MED01,Dr Ben Salem,Medecin,Urgences,160,URG,95
-MED02,Dr Trabelsi,Medecin,Chirurgie,160,CHIR,110
-MED03,Dr Gharbi,Medecin,Cardiologie,160,CARD,115
-MED04,Dr Mansour,Medecin,Maternité,160,MAT,100
-MED05,Dr Khelifi,Medecin,Oncologie,160,ONC,120
-MED06,Dr Saidi,Medecin,Pédiatrie,160,PED,100
-INF01,Infirmier A,Infirmier,Urgences,160,URG,38
-INF02,Infirmière B,Infirmier,Chirurgie,160,CHIR,40
-INF03,Infirmière C,Infirmier,Cardiologie,160,CARD,40
-INF04,Infirmière D,Infirmier,Maternité,160,MAT,38
-INF05,Infirmier E,Infirmier,Oncologie,160,ONC,42
-INF06,Infirmière F,Infirmier,Pédiatrie,160,PED,38
-TECH01,Technicien Imagerie,Technicien,Imagerie,160,CARD,45
-TECH02,Technicien Labo,Technicien,Laboratoire,160,URG,42
-CHIR01,Dr Ayari,Chirurgien,Chirurgie générale,160,CHIR,130
-ANES01,Dr Jaziri,Anesthésiste,Anesthésie,160,CHIR,125
+staff_id,nom,role,specialite,heures_max_mois,cout_creneau,jours_indispo
+MED_URG_01,Dr. Ben Salem,MEDECIN,URG,192,120.0,
+MED_URG_02,Dr. Trabelsi,MEDECIN,URG,192,120.0,5;6
+MED_URG_03,Dr. Gharbi,MEDECIN,URG,192,120.0,
+MED_URG_04,Dr. Jebali,MEDECIN,URG,192,120.0,
+MED_CARD_01,Dr. Mansour,MEDECIN,CARD,192,130.0,
+MED_CARD_02,Dr. Khelifi,MEDECIN,CARD,192,130.0,
+MED_CARD_03,Dr. Saidi,MEDECIN,CARD,192,130.0,12;13;14
+MED_CARD_04,Dr. Hamdi,MEDECIN,CARD,192,130.0,
+MED_GEN_01,Dr. Ayari,MEDECIN,CHIR_GEN,160,150.0,19;20
+MED_GEN_02,Dr. Bouazizi,MEDECIN,CHIR_GEN,160,150.0,
+MED_GEN_03,Dr. Chaabane,MEDECIN,CHIR_GEN,160,150.0,
+MED_CCV_01,Dr. Jaziri,MEDECIN,CHIR_CARD,160,170.0,
+MED_CCV_02,Dr. Mejri,MEDECIN,CHIR_CARD,160,170.0,
+INF_G_01,Inf. Amira,INFIRMIER,INF_GARDE,192,70.0,
+INF_G_02,Inf. Sami,INFIRMIER,INF_GARDE,192,70.0,
+INF_G_03,Inf. Leila,INFIRMIER,INF_GARDE,192,70.0,
+INF_G_04,Inf. Karim,INFIRMIER,INF_GARDE,192,70.0,7
+INF_G_05,Inf. Nour,INFIRMIER,INF_GARDE,192,70.0,
+INF_G_06,Inf. Hichem,INFIRMIER,INF_GARDE,192,70.0,
+INF_G_07,Inf. Ines,INFIRMIER,INF_GARDE,192,70.0,
+INF_G_08,Inf. Walid,INFIRMIER,INF_GARDE,192,70.0,
+INF_B_01,Inf. Rania,INFIRMIER,INF_BLOC,160,75.0,
+INF_B_02,Inf. Mehdi,INFIRMIER,INF_BLOC,160,75.0,24;25
+INF_B_03,Inf. Salma,INFIRMIER,INF_BLOC,160,75.0,
+INF_B_04,Inf. Youssef,INFIRMIER,INF_BLOC,160,75.0,

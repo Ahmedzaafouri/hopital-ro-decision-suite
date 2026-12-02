@@ -1,5 +1,7 @@
-bloc_id,type_salle,specialites_autorisees,disponible
-BLOC01,Chirurgie,Chirurgie générale;Orthopédie;Urologie,1
-BLOC02,Chirurgie,Chirurgie générale;Gynécologie,1
-BLOC03,Chirurgie,Orthopédie;Urologie;ORL,1
-BLOC04,Endoscopie,Endoscopie;Gastro-entérologie,1
+salle_id,nom,type_salle,specialite_requise,min_medecins_garde,min_infirmiers_garde
+BLOC_1,Bloc 1 (Chirurgie générale),BLOC,CHIR_GEN,0,0
+BLOC_2,Bloc 2 (Chirurgie générale),BLOC,CHIR_GEN,0,0
+BLOC_3,Bloc 3 (Chirurgie cardiaque),BLOC,CHIR_CARD,0,0
+BLOC_4,Bloc 4 (Polyvalent),BLOC,ALL,0,0
+GARDE_URG,Garde Urgences 24h/24,GARDE,URG,1,1
+GARDE_CARD,Garde Cardiologie 24h/24,GARDE,CARD,1,1
