@@ -1,0 +1,14 @@
+{
+  "nom_scenario": "S2 - Afflux épidémique / Accident majeur",
+  "facteur_budget": 1.0,
+  "facteur_demande_services": {
+    "URG": 1.4,
+    "CHIR": 1.25
+  },
+  "facteur_dispo_equipements": {},
+  "facteur_cout_livraison": 1.0,
+  "taux_absenteisme_extra": 0.0,
+  "activer_boucle_feedback": true,
+  "time_limit_sec": 30,
+  "mip_gap": 0.01
+}

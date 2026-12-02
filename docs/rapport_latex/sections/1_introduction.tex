@@ -1,0 +1,201 @@
+% =============================================================================
+%  Section 1 — Introduction, contexte et architecture (Membre 7)
+% =============================================================================
+\section{Introduction, contexte hospitalier et architecture du système}
+\label{sec:intro}
+
+\subsection{Contexte et problématique}
+
+Un centre de santé régional doit, chaque mois, répartir des ressources rares entre
+des besoins concurrents : un budget de fonctionnement limité, quelques équipements
+d'imagerie lourds (IRM, scanner) dont les heures disponibles sont comptées, des blocs
+opératoires et un personnel soignant soumis à des plafonds horaires légaux et à des
+règles de repos, et enfin des produits critiques périssables, poches de sang et
+médicaments, qu'il faut commander, stocker au froid et utiliser avant leur péremption.
+
+Ces décisions sont habituellement prises par des acteurs différents (direction
+financière, cadres de bloc, pharmacie et banque du sang) et à des échelles de temps
+différentes. Or elles sont fortement liées. Le nombre de patients que la direction
+décide de prendre en charge en chirurgie fixe la liste des interventions à planifier ;
+ce planning détermine à son tour la consommation de sang et d'anesthésiques semaine
+par semaine ; et l'enveloppe pharmaceutique, décidée en amont, borne ce que la
+pharmacie peut acheter. Optimiser chaque décision isolément produit des plans
+localement bons mais incohérents entre eux : un budget qui ne couvre pas les
+transfusions induites par le programme opératoire, ou un programme qui ne peut pas
+être servi par le stock disponible.
+
+Le projet RO-RT3 répond à ce problème par une suite logicielle d'aide à la décision
+qui enchaîne trois modèles d'optimisation et les fait communiquer explicitement.
+
+\subsection{Objectifs du projet}
+
+Les objectifs fixés par le cahier des charges sont les suivants :
+\begin{enumerate}[label=(\roman*)]
+  \item couvrir les trois classes de modèles étudiées dans le cours : programmation
+        linéaire (PL), programmation linéaire en nombres entiers (PLNE) et programmation
+        linéaire mixte (PLM), résolues avec le solveur Gurobi via \texttt{gurobipy}~\cite{gurobi} ;
+  \item interconnecter réellement ces modèles, les sorties de l'un devenant les
+        paramètres du suivant, avec une boucle de rétroaction en cas de pénurie ;
+  \item ne coder aucune donnée métier en dur : toutes les données sont lues depuis des
+        fichiers CSV, JSON ou un classeur Excel importés dynamiquement ;
+  \item offrir une interface graphique permettant à un décideur non informaticien de
+        lancer l'optimisation, de visualiser les plannings et les indicateurs, et de
+        comparer plusieurs scénarios de crise.
+\end{enumerate}
+
+\subsection{Référentiel temporel et unités}
+\label{sec:conventions}
+
+Tous les modules partagent le même référentiel, afin que les niveaux mensuel,
+hebdomadaire et horaire s'emboîtent sans conversion ambiguë :
+\begin{itemize}
+  \item l'horizon est d'un mois, assimilé à $4$ semaines $w \in \{1,\dots,4\}$
+        et $28$ jours $j \in \{1,\dots,28\}$ ;
+  \item chaque jour compte trois créneaux : matin (08h--14h, $6$\,h), après-midi
+        (14h--20h, $6$\,h) et nuit (20h--08h, $12$\,h), soit $84$ créneaux
+        $t \in T = \{0,\dots,83\}$. Les interventions programmées n'ont lieu qu'en
+        créneaux de jour ($T_{\text{jour}}$, $56$ créneaux) ;
+  \item la correspondance entre créneau, jour et semaine est donnée par
+        \begin{equation}
+          j(t) = \left\lfloor t/3 \right\rfloor + 1, \qquad
+          w(t) = \left\lfloor t/21 \right\rfloor + 1, \qquad
+          T_w = \{21(w-1), \dots, 21w-1\} ;
+        \end{equation}
+  \item les montants sont exprimés en dinars tunisiens (DT), les durées en heures et
+        les consommables en unités standard (poche de $450$\,mL, flacon, boîte).
+\end{itemize}
+
+\subsection{Architecture décisionnelle en cascade}
+
+L'architecture reproduit le cycle de décision d'un hôpital, du niveau tactique au
+niveau logistique (figure~\ref{fig:architecture}).
+
+\begin{itemize}
+  \item \textbf{Module 3 --- niveau tactique (PL).} Il répartit le budget mensuel et les
+        heures d'équipements lourds entre les services (urgences, cardiologie, pédiatrie,
+        chirurgie) et réserve une enveloppe pharmaceutique. Ses variables sont continues :
+        il s'agit de flux moyens de patients. Comme programme linéaire, il fournit en
+        plus des \emph{prix duaux}, c'est-à-dire la valeur marginale d'un dinar de budget
+        ou d'une heure d'IRM supplémentaire.
+  \item \textbf{Module 1 --- niveau opérationnel (PLNE).} Il affecte les interventions
+        chirurgicales aux blocs et aux créneaux, et le personnel aux blocs et aux postes
+        de garde, en respectant les qualifications, les indisponibilités, les plafonds
+        horaires et le repos obligatoire après une garde de nuit. Les décisions sont
+        binaires (affecté ou non) ; c'est un problème d'ordonnancement et de confection
+        d'horaires classique en milieu hospitalier~\cite{cardoen,burke}.
+  \item \textbf{Module 2 --- niveau logistique (PLM).} Il planifie les commandes
+        hebdomadaires de produits critiques en suivant l'âge de chaque unité en stock,
+        les coûts fixes de livraison (variables binaires), la capacité de la chambre
+        froide, la péremption et la substitution entre groupes sanguins compatibles. Il
+        relève de la gestion de stocks périssables~\cite{nahmias}.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  font=\small,
+  bloc/.style={draw=hopital,thick,rounded corners,fill=hopital!7,
+               minimum width=4.4cm,minimum height=1.25cm,align=center},
+  data/.style={draw=gray,thick,rounded corners,fill=gray!8,
+               minimum width=11.5cm,minimum height=0.8cm,align=center},
+  fl/.style={-{Stealth[length=2.6mm]},thick,hopital},
+  lab/.style={font=\footnotesize,align=center,fill=white,inner sep=1.5pt}]
+  \node[data] (data) {Données : CSV / Excel / JSON \;$\rightarrow$\; \texttt{data\_loader} (validation)};
+  \node[bloc,below=1.0cm of data.south west,anchor=north west] (m3)
+       {\textbf{Module 3 --- PL}\\allocation budgets \& équipements};
+  \node[bloc,below=1.6cm of m3] (m1)
+       {\textbf{Module 1 --- PLNE}\\blocs opératoires \& gardes};
+  \node[bloc,right=2.6cm of m1] (m2)
+       {\textbf{Module 2 --- PLM}\\stocks sang \& médicaments};
+  \node[data,anchor=north] (ihm) at ($(m1.south)!0.5!(m2.south)+(0,-2.2)$)
+       {IHM Streamlit : Gantt, KPIs, prix duaux, comparateur de scénarios, export};
+
+  \draw[fl] (data.south -| m3.north) -- (m3.north);
+  \draw[fl] (m3.south) -- node[lab]{Lien 1 : liste $K$\\$N_{\text{chir}}=\min(|K_{\text{disp}}|,\lfloor p^*_{\text{CHIR}}\rfloor)$} (m1.north);
+  \draw[fl] (m3.east) -| node[lab,pos=0.25]{Lien 2 : $B^*_{\pharma}$} (m2.north);
+  \draw[fl] (m1.east) -- node[lab,above=2pt]{Lien 3 : $D_{p,w}$} (m2.west);
+  \draw[fl,dashed,alerte] (m2.south) to[bend left=30]
+        node[lab,text=alerte,below=1pt]{Lien 4 : rupture $R^*_{p,w}>0$ $\Rightarrow$ report des chirurgies électives} (m1.south);
+  \coordinate (r1) at ($(m1.south)+(-1.6,0)$);
+  \coordinate (r2) at ($(m2.south)+(1.6,0)$);
+  \draw[fl,gray] (r1) -- (r1 |- ihm.north);
+  \draw[fl,gray] (r2) -- (r2 |- ihm.north);
+\end{tikzpicture}
+\caption{Architecture en cascade M3 $\rightarrow$ M1 $\rightarrow$ M2 et boucle de rétroaction}
+\label{fig:architecture}
+\end{figure}
+
+\subsection{Les quatre liens de couplage}
+\label{sec:liens}
+
+Les règles de passage entre modules sont implémentées une seule fois, dans
+l'orchestrateur \texttt{core/pipeline.py}, afin qu'aucun modèle ne les réinterprète.
+
+\paragraph{Lien 1 (M3 $\rightarrow$ M1) : liste des interventions.}
+Le Module 3 renvoie un flux continu $p^*_{\text{CHIR}}$ de patients chirurgicaux.
+L'orchestrateur le convertit en un nombre entier d'interventions
+\begin{equation}
+  N_{\text{chir}} = \min\left(|K_{\text{disponibles}}|,\ \lfloor p^*_{\text{CHIR}} \rfloor\right),
+\end{equation}
+puis retient les $N_{\text{chir}}$ interventions les plus prioritaires (priorité clinique
+$r_k$ décroissante, puis ordre d'arrivée). Cet ensemble $K$ est l'entrée du Module 1.
+
+\paragraph{Lien 2 (M3 $\rightarrow$ M2) : enveloppe pharmaceutique.}
+Le budget $B^*_{\pharma}$ alloué par le Module 3 devient le second membre de la
+contrainte budgétaire du Module 2.
+
+\paragraph{Lien 3 (M1 + M3 $\rightarrow$ M2) : demande hebdomadaire.}
+Pour chaque produit $p$ et chaque semaine $w$, la demande combine la consommation des
+interventions effectivement planifiées et la consommation courante des services :
+\begin{equation}
+  D_{p,w} = \sum_{k \in K}\ \sum_{b \in B_{\text{bloc}}}\ \sum_{t \in T_w}
+            \beta_{p,k}\, y^*_{k,b,t}
+          \;+\; \sum_{s \in S} \delta_{p,s}\, \frac{p^*_s}{4},
+\end{equation}
+où $\beta_{p,k}$ est la consommation du produit $p$ par l'acte $k$ et $\delta_{p,s}$ la
+consommation moyenne hors bloc d'un patient du service $s$.
+
+\paragraph{Lien 4 (M2 $\rightarrow$ M1) : rétroaction en cas de pénurie.}
+Si le Module 2 ne peut éviter une rupture ($\sum_{p,w} R^*_{p,w} > 0$), le pipeline
+émet une alerte listant les produits et semaines concernés. Si l'utilisateur active
+la ré-optimisation automatique, le Module 1 est relancé en interdisant les chirurgies
+électives ($r_k < r_{\text{urgent}}$) pendant les semaines en rupture, puis le Module 2
+est résolu à nouveau sur la demande ainsi réduite.
+
+\subsection{Architecture logicielle}
+
+La suite est écrite en Python et organisée en couches indépendantes
+(tableau~\ref{tab:archi}). Les échanges entre couches passent exclusivement par des
+structures de données typées (\texttt{dataclasses}) définies dans
+\texttt{core/schemas.py} : \texttt{HospitalData} pour les données validées,
+\texttt{ScenarioConfig} pour les paramètres d'un scénario, un objet résultat par module
+et \texttt{PipelineResult} pour l'ensemble. Ce contrat unique permet à chaque membre de
+développer et de tester son module en parallèle, et à l'interface de fonctionner sur
+des résultats simulés (\emph{mocks}) avant que les solveurs ne soient prêts.
+
+\begin{table}[H]
+\centering
+\caption{Organisation du code par couche}
+\label{tab:archi}
+\begin{tabularx}{\linewidth}{lX}
+\toprule
+\textbf{Couche} & \textbf{Rôle} \\
+\midrule
+\texttt{data/} & Jeu de données nominal (9 fichiers) et 5 scénarios de référence (JSON). \\
+\texttt{core/} & Contrats de données, chargement et validation, orchestrateur des 4 liens, calcul des KPIs. \\
+\texttt{models/} & Les trois modèles \texttt{gurobipy} (M3, M1, M2) et les résultats simulés. \\
+\texttt{viz/} & Diagramme de Gantt interactif, graphiques d'allocation, de prix duaux et de stocks (Plotly). \\
+\texttt{ui/}, \texttt{app.py} & Interface Streamlit multipage : import, optimisation, comparaison, export. \\
+\texttt{tests/} & Tests unitaires de chaque modèle et tests de bout en bout des 5 scénarios (\texttt{pytest}). \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Plan du rapport}
+
+Les sections~\ref{sec:m3}, \ref{sec:m1} et~\ref{sec:m2} présentent la formulation
+mathématique et l'implémentation des trois modules, dans l'ordre d'exécution de la
+cascade. La section~\ref{sec:ihm} décrit l'interface, définit les indicateurs de
+performance et analyse les résultats des cinq scénarios de référence. La
+section~\ref{sec:limites} discute les limites de l'approche déterministe et les
+perspectives d'amélioration.

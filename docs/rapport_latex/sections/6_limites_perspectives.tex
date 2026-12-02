@@ -1,0 +1,152 @@
+% =============================================================================
+%  Section 6 — Limites et perspectives (Membre 7)
+% =============================================================================
+\section{Limites du modèle et perspectives d'amélioration}
+\label{sec:limites}
+
+\subsection{Limites de l'approche actuelle}
+
+\paragraph{Un modèle déterministe face à un environnement incertain.}
+Toutes les données sont traitées comme connues avec certitude : demande mensuelle de
+chaque service, consommation de sang par acte, durée des interventions, disponibilité
+du personnel. Or ce sont précisément les grandeurs les plus incertaines à l'hôpital.
+Les arrivées aux urgences sont aléatoires, une intervention peut nécessiter deux fois
+plus de poches que prévu, et les dons de sang varient d'une semaine à l'autre. Un plan
+optimal pour la demande moyenne peut se révéler fragile : il exploite toute la marge
+disponible et ne laisse aucune réserve pour absorber un écart. Les scénarios S2 à S5
+mesurent la sensibilité du système à une perturbation, mais chaque scénario reste
+lui-même déterministe : on connaît la crise à l'avance et on optimise pour elle.
+
+\paragraph{Une cascade séquentielle plutôt qu'une optimisation conjointe.}
+Les modules sont résolus l'un après l'autre et chacun prend les décisions du précédent
+comme des données. Le Module 3 décide du nombre de patients chirurgicaux sans
+connaître la capacité réelle des blocs ni la disponibilité du personnel ; le Module 1
+peut donc recevoir plus d'interventions qu'il ne peut en planifier. De même, le
+Module 2 subit le programme opératoire sans pouvoir le décaler pour lisser la demande
+de sang. La boucle de rétroaction corrige partiellement ce défaut, mais seulement
+après coup, dans un seul sens (M2 vers M1) et par une règle simple (bloquer les
+actes électifs de la semaine en rupture). La solution obtenue est cohérente mais n'est
+pas, en général, l'optimum du problème global.
+
+\paragraph{Des passages entre niveaux par arrondi et par moyenne.}
+Le flux continu $p^*_{\text{CHIR}}$ est converti en nombre d'interventions par une
+partie entière, et la consommation hors bloc est répartie uniformément sur les quatre
+semaines ($p^*_s / 4$). Ces conventions sont simples et reproductibles, mais elles
+ignorent la saisonnalité infra-mensuelle et peuvent créer de petits écarts entre le
+plan tactique et le plan opérationnel.
+
+\paragraph{Une granularité temporelle grossière.}
+Une intervention occupe un créneau entier de six heures et un bloc ne traite qu'une
+intervention par créneau, quelle que soit sa durée réelle. Les temps de nettoyage, de
+préparation et les dépassements ne sont pas représentés. Le modèle sous-estime donc la
+capacité pour les actes courts et la surestime pour les actes longs.
+
+\paragraph{Des paramètres de pénalité arbitraires.}
+Les variables d'écart rendent les modèles toujours réalisables, ce qui est
+indispensable pour une application utilisée en situation de crise. Leur coût
+($10^4$ pour une demande vitale non couverte, $5\,000$ par créneau d'intérim ou par
+unité en rupture) est cependant fixé par convention. Ces valeurs déterminent
+directement les arbitrages du solveur entre coût et qualité de soins ; elles devraient
+être validées avec des praticiens et faire l'objet d'une analyse de sensibilité.
+
+\paragraph{Une interprétation locale des prix duaux.}
+Les prix duaux du Module 3 indiquent la valeur d'une unité supplémentaire de budget ou
+d'heure d'équipement, mais seulement à l'intérieur de l'intervalle
+$[\texttt{SARHSLow}, \texttt{SARHSUp}]$ et toutes choses égales par ailleurs. Ils ne
+tiennent pas compte de l'effet en cascade sur les Modules 1 et 2 : une heure d'IRM en
+plus peut augmenter le nombre de patients chirurgicaux sans que le personnel puisse
+les opérer. Par ailleurs, lorsque la contrainte budgétaire n'est pas saturée,
+l'enveloppe $b_{\pharma}$ n'est bornée que par le bas : plusieurs valeurs sont alors
+optimales, et la valeur transmise au Module 2 dépend du solveur. Une petite pénalité
+sur $b_{\pharma}$ dans l'objectif lèverait cette indétermination.
+
+\paragraph{Un horizon fermé d'un mois.}
+Le modèle ignore ce qui se passe après la quatrième semaine. Rien n'empêche, par
+exemple, de terminer le mois avec un stock minimal ou un personnel épuisé par des
+gardes concentrées en fin de période : ce sont des \emph{effets de bord} classiques des
+modèles à horizon fini. Seul le stock de sécurité limite partiellement ce phénomène.
+
+\paragraph{Des données simulées.}
+Le jeu de données décrit un hôpital régional plausible mais fictif. Les ordres de
+grandeur (coûts, durées de vie, consommations) sont réalistes, sans avoir été validés
+sur l'activité réelle d'un établissement. Les conclusions chiffrées de la
+section~\ref{sec:ihm} illustrent donc le fonctionnement de l'outil plus qu'elles ne
+constituent des recommandations directement applicables.
+
+\subsection{Perspectives d'amélioration}
+
+\paragraph{Programmation stochastique à deux étages.}
+L'extension la plus naturelle consiste à séparer les décisions prises avant de
+connaître la demande de celles qui s'adaptent ensuite~\cite{birge}. Au premier étage,
+on fixe les décisions difficiles à modifier (allocation des budgets, programme
+opératoire, commandes de base) ; au second étage, une fois la demande $\xi$ observée,
+on ajuste par des décisions de recours (commandes d'urgence, appel à l'intérim,
+report d'interventions). Le problème s'écrit
+\begin{equation}
+  \min_{x \in X}\; c^\top x + \mathbb{E}_{\xi}\!\left[ Q(x,\xi) \right],
+  \qquad
+  Q(x,\xi) = \min_{y \ge 0} \left\{ q^\top y \;:\; W y \ge h(\xi) - T(\xi)\,x \right\}.
+\end{equation}
+En pratique, on remplace l'espérance par une moyenne sur un échantillon de scénarios
+générés à partir de l'historique (approximation par la moyenne d'échantillon). Les
+cinq scénarios actuels en constitueraient un premier ensemble, pondéré par leurs
+probabilités d'occurrence. On obtiendrait un plan qui n'est optimal pour aucun
+scénario isolé mais qui se comporte bien en moyenne, et l'on pourrait mesurer la
+valeur de l'information parfaite et le gain de la solution stochastique par rapport à
+la solution déterministe.
+
+\paragraph{Optimisation robuste.}
+Lorsque les probabilités sont mal connues, on peut protéger le plan contre le pire cas
+dans un ensemble d'incertitude borné, par exemple sur la durée des interventions ou la
+consommation de sang. L'approche par budget d'incertitude~\cite{bertsimas} permet de
+choisir combien de paramètres peuvent simultanément dévier, et donc de régler le
+compromis entre coût et prudence tout en conservant un modèle linéaire.
+
+\paragraph{Horizon glissant.}
+Plutôt que de figer un plan mensuel, on peut résoudre le modèle chaque semaine sur un
+horizon de quatre semaines, appliquer uniquement les décisions de la première, puis
+recommencer avec les données mises à jour (stocks réels, nouvelles demandes, absences
+déclarées). Cette approche réduit les effets de bord, intègre naturellement
+l'information nouvelle et correspond au fonctionnement réel des services de
+planification.
+
+\paragraph{Coordination des trois niveaux.}
+Pour dépasser la cascade séquentielle, deux voies sont envisageables : formuler un
+modèle intégré unique, plus coûteux à résoudre, ou conserver les trois modules et les
+coordonner par décomposition (Benders ou relaxation lagrangienne), chaque module
+renvoyant aux autres des coupes ou des prix sur les ressources partagées. Une version
+intermédiaire consisterait à enrichir la rétroaction : faire remonter au Module 3 la
+capacité opératoire effective calculée par le Module 1, et autoriser le Module 1 à
+décaler une intervention plutôt qu'à la supprimer.
+
+\paragraph{Approche multi-objectif.}
+Le modèle agrège des objectifs de nature différente (patients soignés, coûts,
+pénibilité) dans une somme pondérée. Une approche par $\varepsilon$-contrainte
+permettrait de tracer la frontière de Pareto entre coût logistique, nombre
+d'interventions et équité de charge, et de laisser le décideur choisir son compromis
+en connaissance de cause plutôt que par le choix implicite des poids.
+
+\paragraph{Simulation et prévision.}
+Une simulation à événements discrets pourrait évaluer les plans optimisés face à des
+arrivées et des durées aléatoires, et vérifier leur robustesse avant leur mise en
+œuvre. En amont, des modèles de prévision (séries temporelles, apprentissage
+automatique) alimenteraient les demandes $D^{\min}_s$, $D^{\max}_s$ et les
+consommations $\delta_{p,s}$ à partir des données historiques de l'établissement.
+
+\paragraph{Vers un outil opérationnel.}
+Enfin, un déploiement réel demanderait un raccordement au système d'information
+hospitalier, des règles de travail plus fines (préférences des soignants, repos
+hebdomadaire, équité des gardes de week-end), une gestion des droits d'accès et une
+validation des paramètres par les équipes médicales.
+
+\subsection{Conclusion générale}
+
+Ce projet montre qu'une chaîne de trois modèles d'optimisation de natures
+différentes --- continu, entier et mixte --- peut être assemblée en un outil cohérent
+d'aide à la décision hospitalière. Le couplage explicite des modules fait apparaître
+des effets en cascade qu'une optimisation isolée masquerait : une panne d'équipement
+d'imagerie ou une réduction budgétaire se répercute jusque dans la gestion de la
+banque du sang. L'interface et la comparaison de scénarios rendent ces arbitrages
+visibles pour un décideur non spécialiste. Les limites identifiées, au premier rang
+desquelles le caractère déterministe des modèles, tracent la voie d'une version
+stochastique et glissante, plus proche de la réalité d'un établissement de santé.

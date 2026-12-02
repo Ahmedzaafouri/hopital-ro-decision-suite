@@ -1,0 +1,10 @@
+acte_type,prod_id,quantite_par_acte
+M,MED001,2
+M,MED002,4
+M,MED004,1
+A,MED001,2
+A,MED002,3
+A,MED003,1
+N,MED001,1
+N,MED002,2
+N,MED003,0.5

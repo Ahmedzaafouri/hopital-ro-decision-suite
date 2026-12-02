@@ -1,0 +1,37 @@
+% =============================================================================
+%  Section 4 — Module 2 : gestion des stocks périssables de sang et de médicaments (PLM) — PROPRIÉTAIRE : Membre 4
+%  Seul Membre 4 modifie ce fichier. Supprimer le bloc \reserve une fois rédigé.
+%  Notation : utiliser EXACTEMENT les symboles de la spécification (section 5.3)
+%  pour que le rapport et le code gurobipy soient alignés.
+% =============================================================================
+\section{Module 2 : gestion des stocks périssables de sang et de médicaments (PLM)}
+\label{sec:m2}
+
+\reserve{Membre 4}{Formulation du programme linéaire mixte : livraisons $z_{p,w}$, commandes $q_{p,w}$, stocks par âge $I_{p,a,w}$, consommations et substitutions $u_{p,p',a,w}$, péremption $L_{p,w}$, rupture $R_{p,w}$ et dépassement budgétaire $s^{\text{bud}}$ ; objectif $\min Z_2$, contraintes de vieillissement, de satisfaction de la demande avec compatibilité sanguine, Big-$M$ serré, chambre froide, stock de sécurité et plafond $B^*_{\pharma}$.}
+
+\subsection{Rôle du module dans la cascade}
+% Entrées reçues de l'orchestrateur, sorties transmises, place dans la figure 1.
+
+\subsection{Ensembles, indices et paramètres}
+% Tableau symbole | signification | unité | colonne CSV d'origine.
+
+\subsection{Variables de décision}
+% Pour chaque variable : symbole, domaine (binaire pour $z_{p,w}$, continue sinon), nom dans le code.
+
+\subsection{Fonction objectif}
+% \begin{equation} ... \end{equation} puis interprétation de chaque terme.
+
+\subsection{Contraintes}
+% Une équation numérotée par famille, avec son nom de contrainte dans le code :
+% flux neuf (a=1), vieillissement (a>=2), péremption, satisfaction de la demande,
+% couplage Big-M (avec justification de M_p), chambre froide, stock de sécurité,
+% plafond budgétaire issu de M3.
+
+\subsection{Implémentation sous \texttt{gurobipy}}
+% Taille du modèle (variables, contraintes) sur le jeu nominal, paramètres Gurobi,
+% traitement des cas infaisables, prise en compte de ScenarioConfig.
+
+\subsection{Validation et résultats sur le scénario nominal}
+% Décomposition des coûts, calendrier des livraisons, graphique des stocks par âge
+% (figures/stocks_s1.png), vérification de la conservation des stocks et exemple
+% de substitution O- vers un autre groupe.

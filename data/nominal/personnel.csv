@@ -1,0 +1,17 @@
+staff_id,nom,role,specialite,heures_max_mois,service_id,cout_horaire
+MED01,Dr Ben Salem,Medecin,Urgences,160,URG,95
+MED02,Dr Trabelsi,Medecin,Chirurgie,160,CHIR,110
+MED03,Dr Gharbi,Medecin,Cardiologie,160,CARD,115
+MED04,Dr Mansour,Medecin,Maternité,160,MAT,100
+MED05,Dr Khelifi,Medecin,Oncologie,160,ONC,120
+MED06,Dr Saidi,Medecin,Pédiatrie,160,PED,100
+INF01,Infirmier A,Infirmier,Urgences,160,URG,38
+INF02,Infirmière B,Infirmier,Chirurgie,160,CHIR,40
+INF03,Infirmière C,Infirmier,Cardiologie,160,CARD,40
+INF04,Infirmière D,Infirmier,Maternité,160,MAT,38
+INF05,Infirmier E,Infirmier,Oncologie,160,ONC,42
+INF06,Infirmière F,Infirmier,Pédiatrie,160,PED,38
+TECH01,Technicien Imagerie,Technicien,Imagerie,160,CARD,45
+TECH02,Technicien Labo,Technicien,Laboratoire,160,URG,42
+CHIR01,Dr Ayari,Chirurgien,Chirurgie générale,160,CHIR,130
+ANES01,Dr Jaziri,Anesthésiste,Anesthésie,160,CHIR,125

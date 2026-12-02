@@ -1,0 +1,281 @@
+% =============================================================================
+%  Section 5 — IHM, KPIs et analyse comparative des 5 scénarios
+%  5.1 : Membre 5 (captures + description) | 5.2 : Membre 6 (vérifier formules)
+%  5.3 à 5.7 : Membre 7 (protocole, tableaux de résultats, analyse)
+%  Remplacer chaque \tbd par la valeur affichée dans l'IHM / l'export Excel.
+% =============================================================================
+\section{Interface, indicateurs de performance et analyse des scénarios}
+\label{sec:ihm}
+
+% -----------------------------------------------------------------------------
+\subsection{Interface graphique Streamlit}
+\label{sec:ihm_streamlit}
+
+\reserve{Membre 5}{Description de l'interface avec une capture par page (fichiers
+\texttt{figures/ihm\_import.png}, \texttt{figures/ihm\_dashboard.png},
+\texttt{figures/ihm\_comparateur.png}).}
+
+L'interface est une application Streamlit multipage, lancée par la commande
+\texttt{streamlit run app.py}. Elle s'adresse à un décideur hospitalier sans
+compétence en programmation et s'organise en trois pages :
+\begin{itemize}
+  \item \textbf{Import \& données} : chargement des neuf fichiers CSV ou d'un classeur
+        Excel multi-onglets, aperçu éditable des tables et affichage explicite des erreurs
+        de validation (colonne manquante, valeur négative, clé inconnue) ;
+  \item \textbf{Optimisation \& tableau de bord} : exécution du pipeline complet, puis
+        restitution en onglets (vue globale, ressources M3, blocs et gardes M1, stocks M2),
+        avec les alertes de rupture et l'option de ré-optimisation ;
+  \item \textbf{Comparateur de scénarios} : réglage des paramètres de crise par curseurs,
+        mémorisation de deux à quatre scénarios et comparaison côte à côte, export Excel.
+\end{itemize}
+
+% Exemple d'insertion d'une capture (décommenter quand le fichier existe) :
+% \begin{figure}[H]
+%   \centering
+%   \includegraphics[width=0.95\linewidth]{ihm_dashboard.png}
+%   \caption{Tableau de bord : diagramme de Gantt des blocs opératoires (scénario S1)}
+%   \label{fig:ihm_dashboard}
+% \end{figure}
+
+% -----------------------------------------------------------------------------
+\subsection{Indicateurs de performance}
+\label{sec:kpis}
+
+Six indicateurs, calculés de façon unique par \texttt{core/kpi\_calculator.py},
+résument la qualité d'une solution. Les mêmes formules sont recalculées
+indépendamment par les tests de bout en bout pour contrôler leur exactitude.
+
+\begin{enumerate}
+  \item \textbf{Taux d'occupation des blocs} : part des créneaux de jour réellement
+        utilisés.
+        \begin{equation}
+          \text{KPI}_{\text{blocs}} = 100 \times
+          \frac{\sum_{k,b,t} y^*_{k,b,t}}{|B_{\text{bloc}}| \times |T_{\text{jour}}|}
+        \end{equation}
+  \item \textbf{Satisfaction de la demande chirurgicale} : part des interventions de $K$
+        effectivement programmées.
+        \begin{equation}
+          \text{KPI}_{\text{chir}} = 100 \times \frac{\sum_{k,b,t} y^*_{k,b,t}}{|K|}
+        \end{equation}
+  \item \textbf{Utilisation de l'équipement lourd $e$} :
+        \begin{equation}
+          \text{KPI}_{\text{equip},e} = 100 \times \frac{\sum_{s \in S} u^*_{e,s}}{H_e}
+        \end{equation}
+  \item \textbf{Taux de perte par péremption} :
+        \begin{equation}
+          \text{KPI}_{\text{peremp}} = 100 \times
+          \frac{\sum_{p,w} L^*_{p,w}}{\sum_{p,w} q^*_{p,w} + \sum_p I^{\text{init}}_p}
+        \end{equation}
+  \item \textbf{Satisfaction logistique} : part de la demande servie sans recours à
+        l'approvisionnement d'urgence.
+        \begin{equation}
+          \text{KPI}_{\text{stock}} = 100 \times
+          \left(1 - \frac{\sum_{p,w} R^*_{p,w}}{\sum_{p,w} D_{p,w}}\right)
+        \end{equation}
+  \item \textbf{Équité de charge du personnel} : écart-type des heures travaillées
+        (plus il est faible, plus la charge est répartie équitablement).
+        \begin{equation}
+          \text{KPI}_{\text{equite}} =
+          \sigma\left(\left\{\textstyle\sum_{b,t} d_t\, x^*_{m,b,t}\right\}_{m \in M}\right)
+        \end{equation}
+\end{enumerate}
+
+% -----------------------------------------------------------------------------
+\subsection{Protocole expérimental}
+\label{sec:protocole}
+
+Les cinq scénarios de référence (tableau~\ref{tab:scenarios}) sont définis dans
+\texttt{data/scenarios/} et appliqués au même jeu de données nominal. Chacun ne modifie
+que les paramètres indiqués, toutes choses égales par ailleurs, ce qui permet
+d'attribuer chaque écart de résultat à la perturbation étudiée. Tous les modèles sont
+résolus avec une limite de $30$\,s et un écart d'optimalité relatif de $1\,\%$ ; le
+tirage de l'absentéisme utilise la graine $42$.
+
+\begin{table}[H]
+\centering
+\caption{Les cinq scénarios de référence}
+\label{tab:scenarios}
+\small
+\begin{tabularx}{\linewidth}{clXc}
+\toprule
+\textbf{\#} & \textbf{Scénario} & \textbf{Paramètres modifiés (\texttt{ScenarioConfig})} & \textbf{Rétroaction} \\
+\midrule
+S1 & Nominal & aucun (tous les facteurs à $1$) & non \\
+S2 & Afflux épidémique & demande URG $\times 1{,}40$ ; CHIR $\times 1{,}25$ & oui \\
+S3 & Panne d'IRM & capacité IRM $\times 0{,}50$ & non \\
+S4 & Tension budgétaire & budget $\times 0{,}85$ ; coût fixe de livraison $\times 1{,}5$ & oui \\
+S5 & Grève / absentéisme & $25\,\%$ du personnel indisponible (graine 42) & non \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\noindent\textit{Environnement de calcul :} processeur \tbd, mémoire \tbd\,Go,
+Python \tbd, Gurobi \tbd.
+
+% -----------------------------------------------------------------------------
+\subsection{Résultats comparés}
+\label{sec:resultats}
+
+\begin{table}[H]
+\centering
+\caption{Indicateurs de performance par scénario (\%, sauf équité en heures)}
+\label{tab:kpis_scenarios}
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Indicateur} & \textbf{S1} & \textbf{S2} & \textbf{S3} & \textbf{S4} & \textbf{S5} \\
+\midrule
+Occupation des blocs              & \tbd & \tbd & \tbd & \tbd & \tbd \\
+Satisfaction chirurgicale         & \tbd & \tbd & \tbd & \tbd & \tbd \\
+Utilisation IRM                   & \tbd & \tbd & \tbd & \tbd & \tbd \\
+Utilisation scanner               & \tbd & \tbd & \tbd & \tbd & \tbd \\
+Perte par péremption              & \tbd & \tbd & \tbd & \tbd & \tbd \\
+Satisfaction logistique           & \tbd & \tbd & \tbd & \tbd & \tbd \\
+Équité de charge (h)              & \tbd & \tbd & \tbd & \tbd & \tbd \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Module 3 : patients pris en charge, budget pharmaceutique et prix duaux}
+\label{tab:m3_scenarios}
+\begin{tabular}{lccccc}
+\toprule
+ & \textbf{S1} & \textbf{S2} & \textbf{S3} & \textbf{S4} & \textbf{S5} \\
+\midrule
+$p^*_{\text{URG}}$ (patients)          & \tbd & \tbd & \tbd & \tbd & \tbd \\
+$p^*_{\text{CARD}}$                    & \tbd & \tbd & \tbd & \tbd & \tbd \\
+$p^*_{\text{PED}}$                     & \tbd & \tbd & \tbd & \tbd & \tbd \\
+$p^*_{\text{CHIR}}$                    & \tbd & \tbd & \tbd & \tbd & \tbd \\
+$B^*_{\pharma}$ (DT)                   & \tbd & \tbd & \tbd & \tbd & \tbd \\
+\midrule
+Prix dual budget (patient pondéré/DT)  & \tbd & \tbd & \tbd & \tbd & \tbd \\
+Prix dual IRM (par heure)              & \tbd & \tbd & \tbd & \tbd & \tbd \\
+Prix dual scanner (par heure)          & \tbd & \tbd & \tbd & \tbd & \tbd \\
+Demandes vitales non couvertes ($\sum_s \sigma^{\min}_s$) & \tbd & \tbd & \tbd & \tbd & \tbd \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Module 1 : programme opératoire et gardes}
+\label{tab:m1_scenarios}
+\begin{tabular}{lccccc}
+\toprule
+ & \textbf{S1} & \textbf{S2} & \textbf{S3} & \textbf{S4} & \textbf{S5} \\
+\midrule
+Interventions dans $K$                 & \tbd & \tbd & \tbd & \tbd & \tbd \\
+Interventions planifiées               & \tbd & \tbd & \tbd & \tbd & \tbd \\
+Interventions non planifiées           & \tbd & \tbd & \tbd & \tbd & \tbd \\
+Créneaux de garde en intérim ($\sum s^{\text{garde}}$) & \tbd & \tbd & \tbd & \tbd & \tbd \\
+Écart d'optimalité final (\%)          & \tbd & \tbd & \tbd & \tbd & \tbd \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Module 2 : coûts logistiques (DT) et ruptures}
+\label{tab:m2_scenarios}
+\begin{tabular}{lccccc}
+\toprule
+ & \textbf{S1} & \textbf{S2} & \textbf{S3} & \textbf{S4} & \textbf{S5} \\
+\midrule
+Coûts fixes de livraison               & \tbd & \tbd & \tbd & \tbd & \tbd \\
+Achats                                 & \tbd & \tbd & \tbd & \tbd & \tbd \\
+Stockage                               & \tbd & \tbd & \tbd & \tbd & \tbd \\
+Péremption                             & \tbd & \tbd & \tbd & \tbd & \tbd \\
+Rupture                                & \tbd & \tbd & \tbd & \tbd & \tbd \\
+Substitution                           & \tbd & \tbd & \tbd & \tbd & \tbd \\
+\midrule
+\textbf{Coût total $Z_2$}              & \tbd & \tbd & \tbd & \tbd & \tbd \\
+Nombre de livraisons                   & \tbd & \tbd & \tbd & \tbd & \tbd \\
+Unités en rupture                      & \tbd & \tbd & \tbd & \tbd & \tbd \\
+Unités substituées                     & \tbd & \tbd & \tbd & \tbd & \tbd \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Temps de résolution (s)}
+\label{tab:temps}
+\begin{tabular}{lccccc}
+\toprule
+ & \textbf{S1} & \textbf{S2} & \textbf{S3} & \textbf{S4} & \textbf{S5} \\
+\midrule
+Module 3 (PL)    & \tbd & \tbd & \tbd & \tbd & \tbd \\
+Module 1 (PLNE)  & \tbd & \tbd & \tbd & \tbd & \tbd \\
+Module 2 (PLM)   & \tbd & \tbd & \tbd & \tbd & \tbd \\
+Pipeline complet & \tbd & \tbd & \tbd & \tbd & \tbd \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% -----------------------------------------------------------------------------
+\subsection{Analyse scénario par scénario}
+\label{sec:analyse}
+
+% Pour chaque scénario : (1) ce qui change en M3, (2) la conséquence en M1,
+% (3) la conséquence en M2, (4) la lecture managériale. Citer les tableaux.
+
+\paragraph{S1 --- Référence nominale.}
+% Attendu : aucune rupture, aucune demande vitale sacrifiée, pas d'intérim.
+% Identifier la ressource goulot grâce aux prix duaux (budget ? IRM ? scanner ?).
+\tbd
+
+\paragraph{S2 --- Afflux épidémique.}
+% Attendu : saturation IRM/scanner en M3 (prix duaux en hausse), arbitrage par les
+% priorités r_k en M1, substitution O- et/ou rupture en M2, rôle de la rétroaction.
+\tbd
+
+\paragraph{S3 --- Panne d'IRM.}
+% Attendu : baisse du flux CARD/CHIR en M3 -> moins d'interventions en M1 -> demande
+% de sang plus faible et risque de péremption accru en M2 (stock initial inchangé).
+% Remarque de modélisation : une panne de deux semaines est représentée par une
+% capacité mensuelle réduite de 50 %, sans localisation temporelle de la panne.
+\tbd
+
+\paragraph{S4 --- Tension budgétaire et logistique.}
+% Attendu : B*_pharma plus faible, livraisons moins fréquentes mais plus grosses,
+% hausse du stockage, de la péremption et de l'occupation de la chambre froide.
+\tbd
+
+\paragraph{S5 --- Grève et absentéisme.}
+% Attendu : recours à l'intérim de garde, report des chirurgies électives,
+% dégradation de l'équité de charge.
+\tbd
+
+% -----------------------------------------------------------------------------
+\subsection{Effet de la boucle de rétroaction}
+\label{sec:feedback}
+
+\begin{table}[H]
+\centering
+\caption{Résultats avant et après ré-optimisation sous contrainte de stock}
+\label{tab:feedback}
+\begin{tabular}{lcccc}
+\toprule
+ & \multicolumn{2}{c}{\textbf{S2}} & \multicolumn{2}{c}{\textbf{S4}} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+ & \textbf{sans} & \textbf{avec} & \textbf{sans} & \textbf{avec} \\
+\midrule
+Unités en rupture             & \tbd & \tbd & \tbd & \tbd \\
+Interventions électives reportées & \tbd & \tbd & \tbd & \tbd \\
+Coût logistique $Z_2$ (DT)    & \tbd & \tbd & \tbd & \tbd \\
+Satisfaction chirurgicale (\%) & \tbd & \tbd & \tbd & \tbd \\
+\bottomrule
+\end{tabular}
+\end{table}
+% Discuter le compromis : moins de ruptures (sécurité transfusionnelle) contre moins
+% d'interventions électives (qualité de service). Pour qui la rétroaction vaut-elle
+% la peine ?
+\tbd
+
+% -----------------------------------------------------------------------------
+\subsection{Synthèse managériale}
+\label{sec:synthese}
+% 5 à 8 lignes : quelles ressources protéger en priorité, quel scénario est le plus
+% coûteux, quelles marges de manœuvre (prix duaux) recommander à la direction.
+\tbd

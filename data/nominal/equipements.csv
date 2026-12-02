@@ -1,0 +1,6 @@
+equip_id,nom_equipement,heures_dispo_mois,cout_horaire,service_maintenance
+IRM,IRM 1.5T,420,180,Biomédical
+Scanner,Scanner 64 barrettes,520,150,Biomédical
+Radiologie,Radiologie conventionnelle,900,55,Imagerie
+Echographie,Échographe,650,45,Imagerie
+Laboratoire,Automate laboratoire,1200,35,Laboratoire

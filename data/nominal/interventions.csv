@@ -1,0 +1,13 @@
+acte_id,service_id,type_acte,specialite,duree_h,priorite,date_souhaitee,chirurgien_requis
+ACT001,CHIR,M,Chirurgie générale,2.0,1,2027-01-04,CHIR01
+ACT002,CHIR,A,Orthopédie,2.5,2,2027-01-04,CHIR01
+ACT003,MAT,M,Gynécologie,1.5,1,2027-01-05,CHIR01
+ACT004,CHIR,A,Urologie,2.0,2,2027-01-06,CHIR01
+ACT005,CHIR,M,Chirurgie générale,3.0,1,2027-01-07,CHIR01
+ACT006,MAT,A,Gynécologie,1.5,2,2027-01-08,CHIR01
+ACT007,CHIR,M,Orthopédie,2.5,1,2027-01-11,CHIR01
+ACT008,CHIR,A,Urologie,2.0,2,2027-01-12,CHIR01
+ACT009,CHIR,M,Chirurgie générale,2.0,1,2027-01-13,CHIR01
+ACT010,MAT,A,Gynécologie,1.5,2,2027-01-14,CHIR01
+ACT011,CHIR,M,Orthopédie,3.0,1,2027-01-18,CHIR01
+ACT012,CHIR,A,Chirurgie générale,2.0,2,2027-01-19,CHIR01
