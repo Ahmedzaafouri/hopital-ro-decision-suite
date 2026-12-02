@@ -9,8 +9,12 @@ import gurobipy as gp
 import pandas as pd
 from gurobipy import GRB
 
+from core.schemas import Module3Result
+from core.solver import optimize
+
 
 P_SLACK = 10_000.0
+EPS_BUDGET = 1e-6  # DT^-1, tie-breaking cost on allocated budget
 
 SERVICE_COLUMNS = {
     "service_id",
@@ -168,7 +172,6 @@ def solve_module3_pl(data, config):
 
     model = gp.Model("Module3_Hospital_Resource_Allocation")
     model.Params.OutputFlag = 0
-    model.Params.TimeLimit = float(config.time_limit_sec)
 
     # All variables are continuous and non-negative: this is a pure LP.
     p = model.addVars(
@@ -205,6 +208,13 @@ def solve_module3_pl(data, config):
         )
         - P_SLACK * gp.quicksum(
             slack_min[sid] for sid in service_ids
+        )
+        # Regularisation: without it, when the budget is not binding the LP may
+        # park the unused budget in b_s / b_pharma arbitrarily (degenerate optimum),
+        # and an inflated B*_pharma would then be passed to Module 2 (Link 2).
+        # EPS_BUDGET is far too small to change patient priorities.
+        - EPS_BUDGET * (
+            gp.quicksum(b[sid] for sid in service_ids) + b_pharma
         ),
         GRB.MAXIMIZE,
     )
@@ -269,43 +279,40 @@ def solve_module3_pl(data, config):
             name=f"ct_demande_max[{sid}]",
         )
 
-    model.optimize()
+    sol = optimize(model, time_limit=float(config.time_limit_sec))
+    status = sol.status
+    has_solution = sol.has_solution
 
-    status_names = {
-        GRB.OPTIMAL: "OPTIMAL",
-        GRB.INFEASIBLE: "INFEASIBLE",
-        GRB.INF_OR_UNBD: "INF_OR_UNBD",
-        GRB.UNBOUNDED: "UNBOUNDED",
-        GRB.TIME_LIMIT: "TIME_LIMIT",
-        GRB.SUBOPTIMAL: "SUBOPTIMAL",
-    }
-    status = status_names.get(model.Status, f"STATUS_{model.Status}")
-
-    # If infeasible, identify the conflicting named constraints.
+    # If infeasible, identify the conflicting named constraints (Gurobi only).
     iis_constraints = []
-    if model.Status == GRB.INFEASIBLE:
-        model.computeIIS()
-        iis_constraints = [
-            constr.ConstrName
-            for constr in model.getConstrs()
-            if constr.IISConstr
-        ]
+    if status == "INFEASIBLE" and sol.is_gurobi:
+        try:
+            model.computeIIS()
+            iis_constraints = [
+                constr.ConstrName
+                for constr in model.getConstrs()
+                if constr.IISConstr
+            ]
+        except gp.GurobiError:
+            iis_constraints = []
 
-    has_solution = model.SolCount > 0
+    def val(var) -> float:
+        # Clamp solver round-off (e.g. -1e-12) so results stay non-negative.
+        return max(0.0, sol.value(var))
 
     patients = (
-        {sid: float(p[sid].X) for sid in service_ids}
+        {sid: val(p[sid]) for sid in service_ids}
         if has_solution else {}
     )
     budgets = (
-        {sid: float(b[sid].X) for sid in service_ids}
+        {sid: val(b[sid]) for sid in service_ids}
         if has_solution else {}
     )
     slacks = (
-        {sid: float(slack_min[sid].X) for sid in service_ids}
+        {sid: val(slack_min[sid]) for sid in service_ids}
         if has_solution else {}
     )
-    pharma_budget = float(b_pharma.X) if has_solution else 0.0
+    pharma_budget = val(b_pharma) if has_solution else 0.0
 
     equipment_rows = []
     if has_solution:
@@ -313,12 +320,12 @@ def solve_module3_pl(data, config):
             equipment_rows.append({
                 "equip_id": eid,
                 "service_id": sid,
-                "heures_allouees": float(u[eid, sid].X),
+                "heures_allouees": val(u[eid, sid]),
             })
 
     # Dual prices and RHS sensitivity are meaningful for an optimal LP.
     dual_prices = {}
-    if model.Status == GRB.OPTIMAL:
+    if status == "OPTIMAL":
         constraints_to_report = {
             "budget_global": ct_budget_global,
             **{
@@ -328,21 +335,19 @@ def solve_module3_pl(data, config):
         }
 
         for key, constraint in constraints_to_report.items():
-            dual_prices[key] = float(constraint.Pi)
-            dual_prices[f"{key}_SARHSLow"] = float(
-                constraint.SARHSLow
-            )
-            dual_prices[f"{key}_SARHSUp"] = float(
-                constraint.SARHSUp
-            )
-
-    from core.schemas import Module3Result
+            pi = sol.dual(constraint)
+            # abs() < 1e-12 -> 0.0 also removes the "-0.0" artefact.
+            dual_prices[key] = 0.0 if pi is None or abs(pi) < 1e-12 else float(pi)
+            low, up = sol.sa_rhs(constraint)
+            if math.isfinite(low) or math.isfinite(up):
+                dual_prices[f"{key}_SARHSLow"] = low
+                dual_prices[f"{key}_SARHSUp"] = up
 
     return Module3Result(
         status=status,
         solve_time_sec=time.perf_counter() - start_time,
         objective_value=(
-            float(model.ObjVal) if has_solution else float("nan")
+            float(sol.obj) if has_solution else float("nan")
         ),
         patients_par_service=patients,
         budget_par_service=budgets,
@@ -354,4 +359,5 @@ def solve_module3_pl(data, config):
         prix_duaux=dual_prices,
         slacks_demande_min=slacks,
         iis_constraints=iis_constraints,
+        solver_backend=sol.backend,
     )

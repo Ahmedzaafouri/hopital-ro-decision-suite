@@ -14,6 +14,7 @@ from gurobipy import GRB
 import pandas as pd
 
 from core.schemas import HospitalData, Module2Result, ScenarioConfig
+from core.solver import SolveOutcome, optimize
 
 
 def _extract_parameters(
@@ -318,30 +319,15 @@ def _build_objective(model: gp.Model, vars_dict: dict, p_data: dict) -> dict:
     }
 
 
-def _map_gurobi_status(status_code: int, sol_count: int) -> str:
-    """Convertit le code statut Gurobi vers les chaînes officielles du projet."""
-    if status_code == GRB.OPTIMAL:
-        return "OPTIMAL"
-    if status_code == GRB.TIME_LIMIT:
-        return "SUBOPTIMAL" if sol_count > 0 else "TIME_LIMIT"
-    if status_code == GRB.INFEASIBLE:
-        return "INFEASIBLE"
-    if status_code == GRB.UNBOUNDED:
-        return "UNBOUNDED"
-    if status_code == GRB.INF_OR_UNBD:
-        return "INF_OR_UNBD"
-    return f"STATUS_{status_code}"
-
-
 def _extract_results(
-    model: gp.Model,
+    sol: SolveOutcome,
     vars_dict: dict,
     cost_exprs: dict,
     p_data: dict,
     solve_time: float,
 ) -> Module2Result:
     """Extrait proprement la solution Gurobi et construit le Module2Result officiel."""
-    status_str = _map_gurobi_status(model.Status, model.SolCount)
+    status_str = sol.status
 
     empty_cmd = pd.DataFrame(
         columns=["prod_id", "semaine", "commande_declenchee", "quantite_commandee"]
@@ -353,7 +339,7 @@ def _extract_results(
         columns=["semaine", "prod_donneur", "prod_receveur", "quantite"]
     )
 
-    if model.SolCount == 0:
+    if not sol.has_solution:
         return Module2Result(
             status=status_str,
             solve_time_sec=round(solve_time, 4),
@@ -364,6 +350,7 @@ def _extract_results(
             stocks_df=empty_stocks,
             substitutions_df=empty_subs,
             alertes_rupture=[],
+            solver_backend=sol.backend,
         )
 
     produits = p_data["produits"]
@@ -383,8 +370,8 @@ def _extract_results(
     cmd_rows = []
     for p in produits:
         for w in semaines:
-            z_val = int(round(z[p, w].X))
-            q_val = round(float(q[p, w].X), 4)
+            z_val = int(round(sol.value(z[p, w])))
+            q_val = round(float(sol.value(q[p, w])), 4)
             cmd_rows.append(
                 {
                     "prod_id": p,
@@ -400,11 +387,11 @@ def _extract_results(
     for p in produits:
         A_p = duree_vie[p]
         for w in semaines:
-            per_val = round(float(L[p, w].X), 4)
-            rup_val = round(float(R[p, w].X), 4)
+            per_val = round(float(sol.value(L[p, w])), 4)
+            rup_val = round(float(sol.value(R[p, w])), 4)
             dem_val = round(float(demande[(p, w)]), 4)
             for a in range(1, A_p + 1):
-                st_val = round(float(I[p, a, w].X), 4)
+                st_val = round(float(sol.value(I[p, a, w])), 4)
                 stock_rows.append(
                     {
                         "prod_id": p,
@@ -425,7 +412,7 @@ def _extract_results(
             if p_don == p_rec:
                 continue
             qty_sub = sum(
-                float(u[p_don, p_rec, a, w].X)
+                float(sol.value(u[p_don, p_rec, a, w]))
                 for a in range(1, duree_vie[p_don] + 1)
             )
             if qty_sub > 1e-4:
@@ -443,27 +430,28 @@ def _extract_results(
     alertes_rupture: List[str] = []
     for w in semaines:
         for p in produits:
-            rup_val = float(R[p, w].X)
+            rup_val = float(sol.value(R[p, w]))
             if rup_val > 1e-4:
                 alertes_rupture.append(
                     f"Rupture {p} - semaine {w} : {rup_val:.2f} unités manquantes"
                 )
 
     decomposition_couts = {
-        k: round(float(expr.getValue()), 4) for k, expr in cost_exprs.items()
+        k: round(max(0.0, sol.expr(expr)), 4) for k, expr in cost_exprs.items()
     }
-    mip_gap = float(model.MIPGap) if model.IsMIP else 0.0
+    mip_gap = float(sol.mip_gap)
 
     return Module2Result(
         status=status_str,
         solve_time_sec=round(solve_time, 4),
         mip_gap=round(mip_gap, 6),
-        cout_total=round(float(model.ObjVal), 4),
+        cout_total=round(float(sol.obj), 4),
         decomposition_couts=decomposition_couts,
         commandes_df=commandes_df,
         stocks_df=stocks_df,
         substitutions_df=substitutions_df,
         alertes_rupture=alertes_rupture,
+        solver_backend=sol.backend,
     )
 
 
@@ -494,17 +482,15 @@ def solve_module2_plm(
     env.start()
 
     model = gp.Model("Module2_Stocks_Perissables_PLM", env=env)
-    model.setParam("TimeLimit", float(config.time_limit_sec))
-    model.setParam("MIPGap", float(config.mip_gap))
 
     vars_dict = _build_variables(model, p_data)
     _add_constraints(model, vars_dict, p_data, budget_pharma_max)
     cost_exprs = _build_objective(model, vars_dict, p_data)
 
-    model.optimize()
+    sol = optimize(model, time_limit=float(config.time_limit_sec), mip_gap=float(config.mip_gap))
     solve_time = time.perf_counter() - t_start
 
-    result = _extract_results(model, vars_dict, cost_exprs, p_data, solve_time)
+    result = _extract_results(sol, vars_dict, cost_exprs, p_data, solve_time)
 
     model.dispose()
     env.dispose()

@@ -15,6 +15,7 @@ except ImportError:
     GRB = None
 
 from core.schemas import HospitalData, Module1Result, ScenarioConfig
+from core.solver import SolveOutcome, optimize
 
 # Constantes (référentiel temporel officiel - ARCHITECTURE 1.1)
 SLOTS_PER_DAY = 3
@@ -208,12 +209,15 @@ def _prepare_instance(
     for row in pers.itertuples(index=False):
         sid = str(row.staff_id)
         indispo = _parse_jours_indispo(getattr(row, "jours_indispo", None)) | absences[sid]
+        # Absentéisme extra (grève, S5) : les jours perdus réduisent aussi le volume
+        # d'heures réellement disponible (plafond proratisé), pas seulement les créneaux.
+        prorata = 1.0 - len(absences[sid]) / n_days if n_days else 1.0
         staff[sid] = _Staff(
             staff_id=sid,
             nom=str(row.nom),
             role=_norm(row.role),
             spec=_norm(row.specialite),
-            hmax=float(row.heures_max_mois),
+            hmax=float(row.heures_max_mois) * prorata,
             cout=float(row.cout_creneau),
             indispo=indispo,
         )
@@ -518,9 +522,12 @@ def _empty_staff_df() -> pd.DataFrame:
     return pd.DataFrame(columns=COLS_PLANNING_STAFF + COLS_PLANNING_STAFF_EXTRA)
 
 
-def _extract(model: "gp.Model", h: _Handles) -> Tuple[pd.DataFrame, pd.DataFrame, List[str], Dict[str, float], int]:
+def _extract(sol: SolveOutcome, h: _Handles) -> Tuple[pd.DataFrame, pd.DataFrame, List[str], Dict[str, float], int]:
     inst = h.inst
-    on = lambda v: v.X > 0.5  
+
+    def on(v) -> bool:
+        return sol.value(v) > 0.5
+
 
     # --- planning du personnel
     staff_rows = []
@@ -569,18 +576,117 @@ def _extract(model: "gp.Model", h: _Handles) -> Tuple[pd.DataFrame, pd.DataFrame
     )
 
     non_planifiees = [k for k in inst.interventions if k not in done]
-    slacks = int(round(sum(v.X for v in h.sg_med.values()) + sum(v.X for v in h.sg_inf.values())))
+    slacks = int(round(sum(sol.value(v) for v in h.sg_med.values()) + sum(sol.value(v) for v in h.sg_inf.values())))
     return planning_blocs, planning_staff, non_planifiees, heures, slacks
 
 
-def _map_status(model: "gp.Model") -> str:
-    st = model.Status
-    has_sol = model.SolCount > 0
-    if st == GRB.OPTIMAL:
+def _warm_start(greedy: Module1Result, h: _Handles) -> Dict["gp.Var", float]:
+    """MIP start : plan glouton faisable (models/mocks.py) traduit en valeurs x, y, slacks.
+
+    Le solveur part d'une solution réalisable de bonne qualité et ne peut que
+    l'améliorer (crucial pour HiGHS, utile aussi pour Gurobi).
+    """
+    start: Dict["gp.Var", float] = {}
+    for r in greedy.planning_staff_df.itertuples(index=False):
+        v = h.x.get((str(r.staff_id), str(r.salle_id), int(r.creneau_t)))
+        if v is not None:
+            start[v] = 1.0
+    for r in greedy.planning_blocs_df.itertuples(index=False):
+        v = h.y.get((str(r.acte_id), str(r.bloc_id), int(r.creneau_t)))
+        if v is not None:
+            start[v] = 1.0
+    # Déficits de garde cohérents avec les affectations retenues
+    staffed: Dict[Tuple[str, int, str], int] = {}
+    for (sid, b, t), v in h.x.items():
+        if v in start:
+            role = h.inst.staff[sid].role
+            staffed[b, t, role] = staffed.get((b, t, role), 0) + 1
+    rooms = {r.salle_id: r for r in h.inst.rooms}
+    for (b, t), v in h.sg_med.items():
+        start[v] = float(max(0, rooms[b].gmin_med - staffed.get((b, t, ROLE_MEDECIN), 0)))
+    for (b, t), v in h.sg_inf.items():
+        start[v] = float(max(0, rooms[b].gmin_inf - staffed.get((b, t, ROLE_INFIRMIER), 0)))
+    return start
+
+
+def _split_instance(inst: _Instance) -> List[_Instance]:
+    """Décomposition EXACTE en sous-problèmes indépendants.
+
+    Deux salles sont liées si elles peuvent mobiliser un même soignant ou accueillir
+    une même intervention. Les composantes connexes de ce graphe ne partagent
+    aucune variable ni contrainte : les résoudre séparément donne le même optimum
+    que le modèle complet, avec des MIP bien plus petits. Si tout est couplé
+    (ex. garde « ALL » tenue par des chirurgiens), il n'y a qu'une composante.
+    """
+    docs = [s for s in inst.staff.values() if s.role == ROLE_MEDECIN]
+    nurses_bloc = {s.staff_id for s in inst.staff.values() if s.role == ROLE_INFIRMIER and s.spec == SPEC_INF_BLOC}
+    nurses_garde = {s.staff_id for s in inst.staff.values() if s.role == ROLE_INFIRMIER and s.spec == SPEC_INF_GARDE}
+    room_staff: Dict[str, Set[str]] = {}
+    room_iv: Dict[str, Set[str]] = {}
+    for r in inst.rooms:
+        st: Set[str] = set()
+        ivs: Set[str] = set()
+        if r.type_salle == TYPE_GARDE:
+            if r.gmin_med > 0:
+                st |= {s.staff_id for s in docs if r.spec == SPEC_ALL or s.spec == r.spec}
+            if r.gmin_inf > 0:
+                st |= nurses_garde
+        elif r.type_salle == TYPE_BLOC:
+            ivs = {k for k, iv in inst.interventions.items() if r.spec in (SPEC_ALL, iv.spec)}
+            if ivs:
+                specs = {inst.interventions[k].spec for k in ivs}
+                st |= {s.staff_id for s in docs if s.spec in specs} | nurses_bloc
+        room_staff[r.salle_id], room_iv[r.salle_id] = st, ivs
+
+    parent = {r.salle_id: r.salle_id for r in inst.rooms}
+
+    def find(a: str) -> str:
+        while parent[a] != a:
+            parent[a] = parent[parent[a]]
+            a = parent[a]
+        return a
+
+    owner: Dict[Tuple[str, str], str] = {}
+    for r in inst.rooms:
+        keys = [("s", x) for x in sorted(room_staff[r.salle_id])] + [("k", x) for x in sorted(room_iv[r.salle_id])]
+        for key in keys:
+            if key in owner:
+                parent[find(r.salle_id)] = find(owner[key])
+            else:
+                owner[key] = r.salle_id
+
+    groups: Dict[str, List[_Room]] = {}
+    for r in inst.rooms:  # ordre du CSV conservé -> déterministe
+        groups.setdefault(find(r.salle_id), []).append(r)
+    subs: List[_Instance] = []
+    for rooms in groups.values():
+        staff_ids = set().union(*(room_staff[r.salle_id] for r in rooms))
+        iv_ids = set().union(*(room_iv[r.salle_id] for r in rooms))
+        if not staff_ids and not iv_ids:
+            continue
+        subs.append(_Instance(
+            T=inst.T, n_days=inst.n_days, ref_date=inst.ref_date, seuil_urgence=inst.seuil_urgence,
+            staff={k: v for k, v in inst.staff.items() if k in staff_ids},
+            rooms=rooms,
+            interventions={k: v for k, v in inst.interventions.items() if k in iv_ids},
+            blocked_weeks=inst.blocked_weeks,
+        ))
+    return subs
+
+
+def _concat(parts: List[pd.DataFrame], empty: pd.DataFrame, order: List[str]) -> pd.DataFrame:
+    parts = [x for x in parts if not x.empty]
+    if not parts:
+        return empty
+    return pd.concat(parts, ignore_index=True).sort_values(order).reset_index(drop=True)
+
+
+def _map_status(sol: SolveOutcome) -> str:
+    if sol.status == "OPTIMAL":
         return STATUS_OPTIMAL
-    if st in (GRB.INFEASIBLE, GRB.INF_OR_UNBD):
+    if sol.status in ("INFEASIBLE", "INF_OR_UNBD"):
         return STATUS_INFEASIBLE
-    if has_sol:  
+    if sol.has_solution:
         return STATUS_SUBOPTIMAL
     return STATUS_NO_SOLUTION
 
@@ -594,29 +700,70 @@ def solve_module1_plne(
 ) -> Module1Result:
     
     _require_gurobi()
+    from models.mocks import solve_module1_mock  # import local : évite l'import circulaire
+
     inst = _prepare_instance(data, config, interventions_cibles_df, semaines_bloquees_electif)
-    model, handles = _build_model(inst)
+    greedy = solve_module1_mock(data, config, interventions_cibles_df, semaines_bloquees_electif)
+    subs = _split_instance(inst)
 
-    model.Params.OutputFlag = 0
-    model.Params.TimeLimit = float(config.time_limit_sec)
-    model.Params.MIPGap = float(config.mip_gap)
-    model.Params.Seed = 42  
-    model.optimize()
+    # Petits sous-problèmes d'abord : le temps qu'ils n'utilisent pas est reporté
+    # sur les suivants (budget total = config.time_limit_sec).
+    built = sorted((_build_model(sub) for sub in subs), key=lambda mh: mh[0].NumVars)
+    remaining_time = float(config.time_limit_sec)
+    remaining_vars = sum(max(1, m.NumVars) for m, _ in built) or 1
+    statuses: List[str] = []
+    backends: List[str] = []
+    blocs_parts: List[pd.DataFrame] = []
+    staff_parts: List[pd.DataFrame] = []
+    heures: Dict[str, float] = {sid: 0.0 for sid in inst.staff}
+    slacks, gap, obj, solve_time = 0, 0.0, 0.0, 0.0
+    done: Set[str] = set()
+    for model, handles in built:
+        model.Params.OutputFlag = 0
+        model.Params.Seed = 42
+        tl = max(5.0, remaining_time * max(1, model.NumVars) / remaining_vars)
+        sol = optimize(model, time_limit=tl, mip_gap=float(config.mip_gap), start=_warm_start(greedy, handles))
+        remaining_time = max(0.0, remaining_time - float(sol.runtime))
+        remaining_vars -= max(1, model.NumVars)
+        st = _map_status(sol)
+        statuses.append(st)
+        backends.append(sol.backend)
+        solve_time += float(sol.runtime)
+        if st in STATUTS_EXPLOITABLES:
+            b_df, s_df, _, h_sub, sl = _extract(sol, handles)
+            blocs_parts.append(b_df)
+            staff_parts.append(s_df)
+            for sid, h in h_sub.items():
+                heures[sid] += h
+            done |= set(b_df["acte_id"])
+            slacks += sl
+            gap = max(gap, float(sol.mip_gap))
+            obj += float(sol.obj)
 
-    status = _map_status(model)
-    solve_time = float(model.Runtime)
+    if not statuses:
+        status = STATUS_OPTIMAL
+    elif STATUS_INFEASIBLE in statuses:
+        status = STATUS_INFEASIBLE
+    elif STATUS_NO_SOLUTION in statuses:
+        status = STATUS_NO_SOLUTION
+    elif all(st == STATUS_OPTIMAL for st in statuses):
+        status = STATUS_OPTIMAL
+    else:
+        status = STATUS_SUBOPTIMAL
 
     if status in STATUTS_EXPLOITABLES:
-        blocs_df, staff_df, non_plan, heures, slacks = _extract(model, handles)
-        gap = float(model.MIPGap) if model.IsMIP else 0.0
-        obj = float(model.ObjVal)
-        result_non_plan = non_plan
+        blocs_df = _concat(blocs_parts, _empty_blocs_df(), ["creneau_t", "bloc_id"])
+        staff_df = _concat(staff_parts, _empty_staff_df(), ["creneau_t", "salle_id", "staff_id"])
+        result_non_plan = [k for k in inst.interventions if k not in done]
     else:
         blocs_df, staff_df = _empty_blocs_df(), _empty_staff_df()
         heures = {sid: 0.0 for sid in inst.staff}
         slacks, gap, obj = 0, 1.0, 0.0
         result_non_plan = list(inst.interventions)
 
+    backend = backends[0] if backends else "aucun (rien à planifier)"
+    if len(subs) > 1:
+        backend += f" - {len(subs)} sous-problèmes indépendants"
     return Module1Result(
         status=status,
         solve_time_sec=solve_time,
@@ -627,4 +774,5 @@ def solve_module1_plne(
         interventions_non_planifiees=result_non_plan,
         heures_par_staff=heures,
         slacks_gardes_total=slacks,
+        solver_backend=backend,
     )
