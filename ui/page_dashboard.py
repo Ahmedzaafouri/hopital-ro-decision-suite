@@ -1,101 +1,156 @@
-"""ui/page_dashboard.py - Page 3 : restitution, comparaison et export (Membre 5)."""
+"""ui/page_dashboard.py - Restitution d'un scénario : KPIs, M3, M1 (Gantt), M2 (stocks), export."""
 import pandas as pd
-import plotly.express as px
 import streamlit as st
 
-from ui.components import build_excel, show_alerts, show_plot
+from ui.components import HEADLINE_KPIS, fmt, kpi_tiles, results_excel, show_alerts
+from viz.charts_resources import (
+    plot_allocation_resources, plot_budget_split, plot_dual_prices, plot_equipment_hours, plot_staff_load,
+)
+from viz.charts_stocks import plot_costs_breakdown, plot_demand_heatmap, plot_stocks_evolution
+from viz.gantt_blocs import plot_gantt_blocs, plot_gantt_personnel, plot_occupation_heatmap
+
+CHART_CFG = {"displaylogo": False, "toImageButtonOptions": {"format": "png", "scale": 3}}
 
 
-def _fmt(v):
-    return f"{v:,.1f}" if isinstance(v, (int, float)) else str(v)
+def chart(fig) -> None:
+    st.plotly_chart(fig, use_container_width=True, config=CHART_CFG)
 
 
-def render():
-    st.header("3. Tableau de bord")
+def render() -> None:
+    st.header("📊 Tableau de bord")
     scenarios = st.session_state["scenarios"]
     data = st.session_state["hospital_data"]
-    if not scenarios:
-        st.info("Aucun scénario calculé : lancez-en un depuis la page « Scénarios ».")
+    if not scenarios or data is None:
+        st.info("Aucun scénario calculé : lancez-en un depuis « ⚙️ Scénarios » (ou la démo de l'accueil).")
         return
 
-    name = st.selectbox("Scénario affiché", list(scenarios))
+    names = list(scenarios)
+    last = st.session_state.get("last_scenario")
+    name = st.selectbox("Scénario affiché", names, index=names.index(last) if last in names else 0)
     res = scenarios[name]
+    ref_name = next((n for n in names if n.startswith("S1")), names[0])
+    ref = scenarios[ref_name] if ref_name != name else None
+    if ref is not None:
+        st.caption(f"Les variations sont calculées par rapport à « {ref_name} ».")
+
     show_alerts(res)
+    tabs = st.tabs(["🧭 Vue globale", "💰 M3 · Ressources (PL)", "🗓️ M1 · Blocs & gardes (PLNE)",
+                    "🩸 M2 · Stocks (PLM)", "💾 Export"])
 
-    tabs = st.tabs(["Vue globale", "M3 Ressources", "M1 Blocs & Gardes",
-                    "M2 Stocks", "Comparateur", "Export"])
-
-    with tabs[0]:  # --- Vue globale
-        # ⚠ CONFIRMER avec M6 : le document ne liste pas les clés du dict kpis
-        # (compute_all_kpis -> Dict[str, float]). On affiche donc TOUTES les clés
-        # reçues, sans nom codé en dur.
-        kpis = res.kpis or {}
-        if not kpis:
-            st.info("KPIs non disponibles.")
-        items = list(kpis.items())
-        for i in range(0, len(items), 4):
-            for col, (k, v) in zip(st.columns(4), items[i:i + 4]):
-                col.metric(k, _fmt(v))
-        st.dataframe(pd.DataFrame({
-            "Module": ["M3 (PL)", "M1 (PLNE)", "M2 (PLM)"],
+    # --------------------------------------------------------------- Vue globale
+    with tabs[0]:
+        kpi_tiles(res, ref, HEADLINE_KPIS)
+        st.markdown("##### Chaîne d'optimisation")
+        status = pd.DataFrame({
+            "Module": ["M3 · Allocation (PL)", "M1 · Blocs & gardes (PLNE)", "M2 · Stocks (PLM)"],
             "Statut": [res.m3.status, res.m1.status, res.m2.status],
-            "Temps (s)": [res.m3.solve_time_sec, res.m1.solve_time_sec, res.m2.solve_time_sec],
-        }))
-        if res.logs:
-            with st.expander("Journal du pipeline"):
-                st.text("\n".join(res.logs))
+            "Temps (s)": [round(res.m3.solve_time_sec, 2), round(res.m1.solve_time_sec, 2), round(res.m2.solve_time_sec, 2)],
+            "Gap MIP": ["-", f"{res.m1.mip_gap:.2%}", f"{res.m2.mip_gap:.2%}"],
+            "Solveur": [res.m3.solver_backend, res.m1.solver_backend, res.m2.solver_backend],
+        })
+        st.dataframe(status, hide_index=True, use_container_width=True)
+        a, b, c = st.columns(3)
+        a.metric("Interventions transmises par M3 (Lien 1)", len(res.interventions_cibles_df))
+        b.metric("Enveloppe pharma B*pharma (Lien 2)", fmt(res.m3.budget_pharma, "DT"))
+        c.metric("Demande totale D(p,w) (Lien 3)", fmt(float(res.demande_hebdo_df["demande"].sum()) if not res.demande_hebdo_df.empty else 0, "u."))
+        with st.expander("📜 Journal du pipeline", expanded=False):
+            st.code("\n".join(res.logs), language=None)
+        with st.expander("Tous les KPIs"):
+            kpi_tiles(res, ref)
 
-    with tabs[1]:  # --- M3
-        show_plot("plot_allocation_resources", (res.m3, data), res.m3.heures_equipements_df)
-        st.subheader("Prix duaux")
-        st.dataframe(pd.DataFrame(list(res.m3.prix_duaux.items()),
-                                  columns=["Contrainte", "Prix dual"]))
-        if any(v > 0 for v in res.m3.slacks_demande_min.values()):
-            st.warning("Demande minimale vitale non satisfaite : "
-                       f"{ {k: v for k, v in res.m3.slacks_demande_min.items() if v > 0} }")
+    # --------------------------------------------------------------- M3
+    with tabs[1]:
+        st.markdown("Le **PL** répartit budget et heures d'imagerie pour maximiser les patients pondérés par la "
+                    "priorité clinique, sous seuils vitaux (variables d'écart très pénalisées).")
+        a, b = st.columns(2)
+        with a:
+            chart(plot_allocation_resources(res.m3, data, res.scenario))
+        with b:
+            chart(plot_equipment_hours(res.m3, data, res.scenario))
+        a, b = st.columns(2)
+        with a:
+            chart(plot_budget_split(res.m3, data, res.scenario))
+        with b:
+            chart(plot_dual_prices(res.m3))
+        duals = {k: v for k, v in res.m3.prix_duaux.items() if "SARHS" not in k}
+        bind = [k for k, v in duals.items() if v > 1e-9]
+        if bind:
+            st.info("**Lecture des prix duaux** - ressource(s) saturée(s) : " + ", ".join(
+                f"**{k}** (+1 unité ⇒ +{duals[k]:.4g} sur l'objectif)" for k in bind)
+                + ". Les ressources à prix dual nul ont de la marge : les augmenter n'apporte rien.")
+        sens = {k: v for k, v in res.m3.prix_duaux.items() if "SARHS" in k}
+        if sens:
+            with st.expander("Analyse de sensibilité (plage de validité des seconds membres)"):
+                rows = {}
+                for k, v in sens.items():
+                    base, side = k.rsplit("_SARHS", 1)
+                    rows.setdefault(base, {})["Borne basse" if side == "Low" else "Borne haute"] = v
+                st.dataframe(pd.DataFrame(rows).T, use_container_width=True)
         if res.m3.iis_constraints:
             st.error("Contraintes en conflit (IIS) : " + ", ".join(res.m3.iis_constraints))
 
-    with tabs[2]:  # --- M1
-        show_plot("plot_gantt_blocs", (res.m1.planning_blocs_df,), res.m1.planning_blocs_df)
-        show_plot("plot_gantt_personnel", (res.m1.planning_staff_df,), res.m1.planning_staff_df)
-        st.metric("Déficit de garde (intérim)", res.m1.slacks_gardes_total)
+    # --------------------------------------------------------------- M1
+    with tabs[2]:
+        pb, ps = res.m1.planning_blocs_df, res.m1.planning_staff_df
+        a, b, c, d = st.columns(4)
+        a.metric("Actes planifiés", f"{len(pb)} / {len(pb) + len(res.m1.interventions_non_planifiees)}")
+        b.metric("Occupation des blocs", fmt(res.kpis.get("Occupation des blocs (%)", 0), "%"))
+        c.metric("Créneaux d'intérim (garde)", res.m1.slacks_gardes_total)
+        d.metric("Écart-type des heures", fmt(res.kpis.get("Équité de charge (h)", 0), "h"))
+        horizon = int(data.params.get("horizon_semaines", 4))
+        weeks = st.multiselect("Semaines affichées", list(range(1, horizon + 1)), default=[1],
+                               format_func=lambda w: f"Semaine {w}")
+        chart(plot_gantt_blocs(pb, weeks))
+        chart(plot_occupation_heatmap(pb, data.blocs_df, horizon))
+        with st.expander("👩‍⚕️ Planning du personnel (Gantt)", expanded=False):
+            chart(plot_gantt_personnel(ps, weeks))
+        chart(plot_staff_load(res.m1, data))
         if res.m1.interventions_non_planifiees:
-            st.warning("Interventions non planifiées : "
-                       + ", ".join(res.m1.interventions_non_planifiees))
-        st.dataframe(pd.DataFrame(list(res.m1.heures_par_staff.items()),
-                                  columns=["Soignant", "Heures"]))
+            st.warning("Interventions non planifiées : " + ", ".join(res.m1.interventions_non_planifiees))
+        with st.expander("Tableau du planning des blocs"):
+            st.dataframe(pb, hide_index=True, use_container_width=True)
 
-    with tabs[3]:  # --- M2
+    # --------------------------------------------------------------- M2
+    with tabs[3]:
+        costs = res.m2.decomposition_couts
+        a, b, c, d = st.columns(4)
+        a.metric("Coût total (avec pénalités)", fmt(res.m2.cout_total, "DT"))
+        b.metric("Dépenses achats + livraisons", fmt(costs.get("fixes", 0) + costs.get("achats", 0), "DT"),
+                 help=f"Plafond transmis par M3 : {fmt(res.m3.budget_pharma, 'DT')}")
+        c.metric("Livraisons déclenchées", int(res.m2.commandes_df["commande_declenchee"].sum()) if not res.m2.commandes_df.empty else 0)
+        d.metric("Satisfaction logistique", fmt(res.kpis.get("Satisfaction logistique (%)", 0), "%"))
         stocks = res.m2.stocks_df
-        prods = sorted(stocks["prod_id"].unique()) if "prod_id" in stocks else []
+        prods = list(dict.fromkeys(stocks["prod_id"])) if "prod_id" in stocks else []
         if prods:
-            prod = st.selectbox("Produit", prods)
-            show_plot("plot_stocks_evolution", (res.m2, prod), stocks[stocks["prod_id"] == prod])
-        st.subheader("Décomposition des coûts (DT)")
-        st.dataframe(pd.DataFrame(list(res.m2.decomposition_couts.items()),
-                                  columns=["Poste", "Coût"]))
-        st.subheader("Commandes")
-        st.dataframe(res.m2.commandes_df)
-        st.subheader("Substitutions sanguines")
-        st.dataframe(res.m2.substitutions_df)
+            noms = data.produits_df.set_index("prod_id")["nom"].to_dict() if "nom" in data.produits_df else {}
+            prod = st.selectbox("Produit", prods, format_func=lambda p: f"{p} - {noms.get(p, '')}")
+            a, b = st.columns([3, 2])
+            with a:
+                chart(plot_stocks_evolution(res.m2, prod))
+            with b:
+                chart(plot_costs_breakdown(res.m2))
+        chart(plot_demand_heatmap(res.demande_hebdo_df))
+        a, b = st.columns(2)
+        with a:
+            st.markdown("**Commandes déclenchées**")
+            cmd = res.m2.commandes_df
+            st.dataframe(cmd[cmd["commande_declenchee"] > 0] if not cmd.empty else cmd, hide_index=True,
+                         use_container_width=True)
+        with b:
+            st.markdown("**Substitutions sanguines** (ex. O- donneur universel)")
+            if res.m2.substitutions_df.empty:
+                st.caption("Aucune substitution nécessaire.")
+            else:
+                st.dataframe(res.m2.substitutions_df, hide_index=True, use_container_width=True)
 
-    with tabs[4]:  # --- Comparateur
-        if len(scenarios) < 2:
-            st.info("Calculez au moins 2 scénarios pour les comparer.")
-        else:
-            table = pd.DataFrame({n: r.kpis for n, r in scenarios.items()})
-            st.dataframe(table)
-            kpi = st.selectbox("KPI à comparer", list(table.index))
-            fig = px.bar(table.loc[[kpi]].T.reset_index(), x="index", y=kpi,
-                         labels={"index": "Scénario"})
-            st.plotly_chart(fig)
-
-    with tabs[5]:  # --- Export
+    # --------------------------------------------------------------- Export
+    with tabs[4]:
+        st.markdown("Classeur Excel complet : paramètres du scénario, KPIs, allocation M3, prix duaux, plannings "
+                    "blocs & personnel, demande D(p,w), commandes, stocks, substitutions, coûts et journal.")
         try:
-            st.download_button("📥 Télécharger les résultats (Excel)", build_excel(res),
-                               file_name=f"resultats_{name}.xlsx",
-                               mime="application/vnd.openxmlformats-officedocument."
-                                    "spreadsheetml.sheet")
-        except Exception as e:
+            st.download_button("📥 Télécharger les résultats (Excel)", results_excel(res), type="primary",
+                               file_name=f"resultats_{name.split(' - ')[0].replace(' ', '_')}.xlsx",
+                               mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+        except Exception as e:  # noqa: BLE001
             st.error(f"Export impossible : {e}")
+        st.caption("Astuce : chaque graphique s'exporte en PNG haute résolution via l'icône 📷 au survol.")

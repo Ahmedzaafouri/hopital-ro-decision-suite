@@ -1,206 +1,254 @@
-"""ui/components.py - Briques communes de l'IHM (propriétaire : Membre 5).
+"""ui/components.py - Briques communes de l'IHM Streamlit.
 
-PRINCIPE D'INDÉPENDANCE : tout ce qui vient des autres membres (core.schemas,
-core.pipeline, viz.*) est importé de façon TOLÉRANTE. S'il manque, l'IHM
-affiche un message au lieu de planter.
-Les points marqués  ⚠ CONFIRMER  sont des noms/formats que le document
-ne fixe pas : à valider avec le membre indiqué.
+Toute la logique métier vient de core/ (données, pipeline, KPIs) et viz/
+(graphiques) : l'IHM ne fait qu'orchestrer et afficher. Chaque appel risqué est
+encapsulé pour que l'application ne plante jamais.
 """
+from __future__ import annotations
+
 import dataclasses
-import importlib
 import io
 import json
 from pathlib import Path
-from types import SimpleNamespace
+from typing import Dict, List, Optional
 
 import pandas as pd
 import streamlit as st
 
-NOMINAL_DIR = Path("data/nominal")      # jeu par défaut (Membre 6)
-SCENARIOS_DIR = Path("data/scenarios")  # presets JSON S1..S5 (Membre 7)
+from core.data_loader import (
+    DataValidationError, build_hospital_data, frames_from_directory, frames_from_files, validate_hospital_data,
+)
+from core.schemas import HospitalData, PipelineResult, ScenarioConfig
 
-# Nom du fichier (sans extension) -> champ de HospitalData (sections 4 et 6.1)
-FILE_TO_FIELD = {
-    "services": "services_df",
-    "equipements": "equipements_df",
-    "personnel": "personnel_df",
-    "blocs_et_gardes": "blocs_df",
-    "interventions": "interventions_df",
-    "produits_critiques": "produits_df",
-    "compatibilite_sang": "compatibilite_sang_df",
-    "consommation_actes": "consommation_actes_df",
-    "consommation_services": "consommation_services_df",  # optionnel (4.8)
-}
-OPTIONAL = {"consommation_services_df"}
+ROOT = Path(__file__).resolve().parents[1]
+NOMINAL_DIR = ROOT / "data" / "nominal"
+SCENARIOS_DIR = ROOT / "data" / "scenarios"
+MAX_SCENARIOS = 6
 
-# ⚠ CONFIRMER avec M1 : nom de la fonction de validation dans core/data_loader.py
-# (le document ne la nomme pas). On essaie ces noms dans l'ordre.
-VALIDATOR_NAMES = ["validate_hospital_data", "validate"]
+CSS = """
+<style>
+  .block-container {padding-top: 1.6rem; padding-bottom: 2rem; max-width: 1400px;}
+  [data-testid="stMetric"] {background: #ffffff; border: 1px solid rgba(11,11,11,.10); border-radius: 10px;
+                            padding: 12px 14px;}
+  [data-testid="stMetricLabel"] p {font-size: .82rem; color: #555;}
+  .hero {background: linear-gradient(120deg,#0d47a1 0%,#1565c0 55%,#1e88e5 100%); color: #fff;
+         border-radius: 14px; padding: 26px 30px; margin-bottom: 18px;}
+  .hero h1 {color:#fff; margin: 0 0 6px 0; font-size: 1.9rem;}
+  .hero p {color:#e3f2fd; margin: 0; font-size: 1.02rem;}
+  .card {border: 1px solid rgba(11,11,11,.10); border-radius: 12px; padding: 16px 18px; background:#fff; min-height: 250px;}
+  .card h4 {margin: 0 0 6px 0; color: #0d2b4e;}
+  .pill {display:inline-block; padding: 2px 10px; border-radius: 999px; font-size: .78rem; font-weight: 600;
+         margin-right: 6px; background:#e3f2fd; color:#0d47a1;}
+  .pill.plne {background:#fff3e0; color:#b45309;} .pill.plm {background:#e0f7f1; color:#00695c;}
+  .muted {color:#666; font-size:.9rem;}
+</style>
+"""
 
-# ⚠ CONFIRMER avec M6 : les 4 fonctions plot_* sont citées en 6.2, mais le module
-# exact de chacune (surtout plot_gantt_personnel) ne l'est pas -> on cherche partout.
-PLOT_MODULES = ["viz.gantt_blocs", "viz.charts_resources", "viz.charts_stocks"]
+
+def inject_css() -> None:
+    st.markdown(CSS, unsafe_allow_html=True)
 
 
-# ---------------------------------------------------------------- imports tolérants
-def _import(module):
+# ------------------------------------------------------------------ état de session
+def init_state() -> None:
+    for key, default in (("frames", {}), ("hospital_data", None), ("data_warnings", []),
+                         ("data_source", ""), ("scenarios", {}), ("last_scenario", None)):
+        st.session_state.setdefault(key, default)
+
+
+def gurobi_available() -> bool:
     try:
-        return importlib.import_module(module)
-    except Exception:
+        import gurobipy  # noqa: F401
+        return True
+    except ImportError:
+        return False
+
+
+# ------------------------------------------------------------------ données
+def set_frames(frames: dict, source: str) -> None:
+    st.session_state["frames"] = frames
+    st.session_state["data_source"] = source
+    st.session_state["hospital_data"] = None
+
+
+def validate_frames(frames: dict) -> Optional[HospitalData]:
+    """Construit + valide HospitalData. Affiche les erreurs ; renvoie None si invalide."""
+    try:
+        data = build_hospital_data(frames)
+        warnings = validate_hospital_data(data)
+    except DataValidationError as e:
+        st.session_state["hospital_data"] = None
+        st.error("**Validation échouée** - corrigez les points suivants :")
+        st.markdown("\n".join(f"- {m}" for m in e.errors))
         return None
-
-
-def get_pipeline():
-    """run_full_pipeline(data, config, use_mock) de M1, ou None."""
-    m = _import("core.pipeline")
-    return getattr(m, "run_full_pipeline", None) if m else None
-
-
-def get_plot(name):
-    for mod in PLOT_MODULES:
-        m = _import(mod)
-        if m is not None and hasattr(m, name):
-            return getattr(m, name)
-    return None
-
-
-def show_plot(name, args, fallback=None):
-    """Affiche le graphique de M6 ; sinon le tableau brut. Ne plante jamais."""
-    fn = get_plot(name)
-    if fn is None:
-        st.info(f"Graphique « {name} » pas encore livré par M6 : tableau brut affiché.")
-    else:
-        try:
-            st.plotly_chart(fn(*args))
-            return
-        except Exception as e:
-            st.warning(f"« {name} » a échoué ({e}) : tableau brut affiché.")
-    if isinstance(fallback, pd.DataFrame) and not fallback.empty:
-        st.dataframe(fallback)
-    elif fallback is not None:
-        st.caption("Aucune donnée à afficher.")
-
-
-# ---------------------------------------------------------------- données
-def frames_from_uploads(files):
-    """CSV individuels, parametres_globaux.json, ou classeur Excel multi-onglets
-    (un onglet par fichier, nommé comme le CSV sans extension).
-    ⚠ CONFIRMER avec M1/M6 : format de l'onglet « parametres_globaux » en Excel."""
-    frames = {}
-    for f in files:
-        stem, ext = Path(f.name).stem.lower(), Path(f.name).suffix.lower()
-        if ext == ".json" and stem == "parametres_globaux":
-            frames["params"] = json.load(f)
-        elif ext == ".csv" and stem in FILE_TO_FIELD:
-            frames[FILE_TO_FIELD[stem]] = pd.read_csv(f, encoding="utf-8")
-        elif ext in (".xlsx", ".xls"):
-            for sheet, df in pd.read_excel(f, sheet_name=None).items():
-                s = sheet.lower()
-                if s in FILE_TO_FIELD:
-                    frames[FILE_TO_FIELD[s]] = df
-                elif s == "parametres_globaux":
-                    frames["params"] = (dict(zip(df.iloc[:, 0], df.iloc[:, 1]))
-                                        if df.shape[1] == 2 else df.iloc[0].to_dict())
-        else:
-            st.warning(f"Fichier ignoré (nom non reconnu) : {f.name}")
-    return frames
-
-
-def frames_from_nominal():
-    frames = {}
-    p = NOMINAL_DIR / "parametres_globaux.json"
-    if p.exists():
-        frames["params"] = json.loads(p.read_text(encoding="utf-8"))
-    for stem, field in FILE_TO_FIELD.items():
-        f = NOMINAL_DIR / f"{stem}.csv"
-        if f.exists():
-            frames[field] = pd.read_csv(f, encoding="utf-8")
-    return frames
-
-
-def build_hospital_data(frames):
-    """frames -> HospitalData (schéma de M1). Lève une exception lisible si KO."""
-    schemas = _import("core.schemas")
-    if schemas is None:
-        raise RuntimeError("core/schemas.py (Membre 1) n'est pas encore disponible.")
-    required = ["params"] + [v for v in FILE_TO_FIELD.values() if v not in OPTIONAL]
-    missing = [k for k in required if k not in frames]
-    if missing:
-        raise ValueError(f"Fichiers/onglets manquants : {', '.join(missing)}")
-    frames = dict(frames)
-    for opt in OPTIONAL:                       # table optionnelle absente -> vide
-        frames.setdefault(opt, pd.DataFrame())
-    data = schemas.HospitalData(**frames)
-    loader = _import("core.data_loader")       # validation stricte = travail de M1
-    if loader is not None:
-        for n in VALIDATOR_NAMES:
-            if hasattr(loader, n):
-                getattr(loader, n)(data)       # doit lever une exception si invalide
-                break
+    except Exception as e:  # noqa: BLE001
+        st.session_state["hospital_data"] = None
+        st.error(f"Lecture impossible : {e}")
+        return None
+    st.session_state["hospital_data"] = data
+    st.session_state["data_warnings"] = warnings
+    st.session_state["scenarios"] = {}
     return data
 
 
-# ---------------------------------------------------------------- scénarios
-def build_config(values):
-    """dict -> ScenarioConfig. Les clés inconnues du schéma sont ignorées
-    (robuste si M1 ajoute/retire un champ avant le gel)."""
-    schemas = _import("core.schemas")
-    cls = getattr(schemas, "ScenarioConfig", None) if schemas else None
-    if cls is None:
-        return SimpleNamespace(**values)
-    ok = {f.name for f in dataclasses.fields(cls)}
-    return cls(**{k: v for k, v in values.items() if k in ok})
+def load_nominal() -> Optional[HospitalData]:
+    set_frames(frames_from_directory(NOMINAL_DIR), "Jeu nominal (data/nominal)")
+    return validate_frames(st.session_state["frames"])
 
 
-def list_presets():
-    """Presets S1..S5 de M7. ⚠ CONFIRMER avec M7 : JSON PLAT dont les clés
-    sont exactement les champs de ScenarioConfig (section 6.1)."""
+def read_uploads(files) -> None:
+    frames, ignored = frames_from_files(files)
+    for name in ignored:
+        st.warning(f"Fichier ignoré (nom non reconnu) : {name}")
+    set_frames(frames, "Fichiers importés")
+
+
+# ------------------------------------------------------------------ scénarios
+def list_presets() -> Dict[str, dict]:
     out = {}
     if SCENARIOS_DIR.exists():
         for p in sorted(SCENARIOS_DIR.glob("*.json")):
             try:
-                out[p.stem] = json.loads(p.read_text(encoding="utf-8"))
-            except Exception:
+                cfg = json.loads(p.read_text(encoding="utf-8"))
+                out[cfg.get("nom_scenario", p.stem)] = cfg
+            except Exception:  # noqa: BLE001
                 st.warning(f"Preset illisible : {p.name}")
     return out
 
 
-# ---------------------------------------------------------------- résultats
-def show_alerts(res):
-    """Alertes de rupture + boucle de rétroaction (Lien 4).
-    NB : le document ne définit PAS de classe FeedbackAlert dans schemas.py ;
-    on s'appuie sur m2.alertes_rupture et PipelineResult.feedback_triggered."""
-    for m_name in ("m3", "m1", "m2"):
-        m = getattr(res, m_name, None)
-        if m is not None and getattr(m, "status", "") == "INFEASIBLE":
-            st.error(f"Module {m_name.upper()} infaisable.")
-    for a in (getattr(res.m2, "alertes_rupture", None) or []):
-        st.error(a)
-    if getattr(res, "feedback_triggered", False):
-        st.warning("Boucle de rétroaction activée : chirurgies électives reportées "
-                   "sur les semaines en rupture, M1 puis M2 relancés.")
+def build_config(values: dict) -> ScenarioConfig:
+    ok = {f.name for f in dataclasses.fields(ScenarioConfig)}
+    return ScenarioConfig(**{k: v for k, v in values.items() if k in ok})
 
 
-def build_excel(res):
-    """Classeur d'export (planning blocs, personnel, commandes, KPIs...)."""
-    def df_of(obj):
-        return obj if isinstance(obj, pd.DataFrame) else pd.DataFrame()
+def run_scenario(data: HospitalData, config: ScenarioConfig, use_mock: bool) -> Optional[PipelineResult]:
+    """Lance le pipeline avec barre de progression ; stocke le résultat en session."""
+    from core.pipeline import run_full_pipeline
 
+    scenarios = st.session_state["scenarios"]
+    if config.nom_scenario not in scenarios and len(scenarios) >= MAX_SCENARIOS:
+        st.error(f"{MAX_SCENARIOS} scénarios maximum : supprimez-en un dans le Comparateur.")
+        return None
+    bar = st.progress(0.0, text=f"{config.nom_scenario} : démarrage...")
+
+    def progress(frac: float, msg: str) -> None:
+        bar.progress(min(1.0, max(0.0, frac)), text=f"{config.nom_scenario} - {msg}")
+
+    try:
+        res = run_full_pipeline(data, config, use_mock=use_mock, progress=progress)
+    except Exception as e:  # noqa: BLE001
+        bar.empty()
+        st.error(f"Le pipeline a échoué pour « {config.nom_scenario} » : {e}")
+        return None
+    bar.empty()
+    scenarios[config.nom_scenario] = res
+    st.session_state["last_scenario"] = config.nom_scenario
+    return res
+
+
+# ------------------------------------------------------------------ affichage
+def fmt(v: float, unit: str = "") -> str:
+    if abs(v) >= 1000:
+        s = f"{v:,.0f}".replace(",", " ")
+    elif abs(v - round(v)) < 1e-9:
+        s = f"{v:.0f}"
+    else:
+        s = f"{v:.1f}"
+    return f"{s} {unit}".strip()
+
+
+def kpi_unit(label: str) -> str:
+    if label.endswith("(%)"):
+        return "%"
+    if "(h)" in label:
+        return "h"
+    if "(DT)" in label:
+        return "DT"
+    return ""
+
+
+HEADLINE_KPIS = [
+    "Occupation des blocs (%)", "Satisfaction chirurgicale (%)", "Satisfaction logistique (%)",
+    "Patients pris en charge", "Intérim de garde (créneaux)", "Perte par péremption (%)",
+    "Équité de charge (h)", "Budget consommé (%)",
+]
+LOWER_IS_BETTER = {"Intérim de garde (créneaux)", "Perte par péremption (%)", "Équité de charge (h)",
+                   "Demande vitale non couverte (patients)", "Unités en rupture", "Dépenses pharma M2 (DT)"}
+
+
+def kpi_tiles(res: PipelineResult, reference: Optional[PipelineResult] = None, keys: Optional[List[str]] = None,
+              per_row: int = 4) -> None:
+    kpis = res.kpis or {}
+    keys = [k for k in (keys or list(kpis)) if k in kpis]
+    for i in range(0, len(keys), per_row):
+        cols = st.columns(per_row)
+        for col, k in zip(cols, keys[i:i + per_row]):
+            label = k.replace(" (%)", "").replace(" (h)", "").replace(" (DT)", "")
+            delta = None
+            if reference is not None and k in reference.kpis and reference is not res:
+                d = kpis[k] - reference.kpis[k]
+                if abs(d) > 1e-6:
+                    delta = fmt(d, kpi_unit(k))
+            col.metric(label, fmt(kpis[k], kpi_unit(k)), delta=delta,
+                       delta_color="inverse" if k in LOWER_IS_BETTER else "normal")
+
+
+def show_alerts(res: PipelineResult) -> None:
+    for name, m in (("M3", res.m3), ("M1", res.m1), ("M2", res.m2)):
+        if getattr(m, "status", "") in ("INFEASIBLE", "NO_SOLUTION", "TIME_LIMIT"):
+            st.error(f"Module {name} : statut {m.status}")
+    slack = {k: v for k, v in res.m3.slacks_demande_min.items() if v > 1e-6}
+    if slack:
+        st.error("🚨 Demande minimale vitale non couverte (M3) : "
+                 + ", ".join(f"{k} : {v:.0f} patients" for k, v in slack.items()))
+    if res.m1.slacks_gardes_total > 0:
+        st.warning(f"👥 {res.m1.slacks_gardes_total} créneau(x) de garde sans titulaire → recours à l'intérim (M1).")
+    for a in res.m2.alertes_rupture:
+        st.error("🩸 " + a)
+    if res.feedback_triggered:
+        st.info(f"🔁 Boucle de rétroaction activée : chirurgies électives bloquées en semaine(s) "
+                f"{res.semaines_bloquees}, puis M1 et M2 relancés.")
+
+
+def results_excel(res: PipelineResult) -> bytes:
+    def df_of(obj) -> pd.DataFrame:
+        if not isinstance(obj, pd.DataFrame):
+            return pd.DataFrame()
+        out = obj.copy()
+        for c in out.columns:  # Excel refuse les dates avec fuseau horaire
+            if isinstance(out[c].dtype, pd.DatetimeTZDtype):
+                out[c] = out[c].dt.tz_localize(None)
+        return out
+
+    cfg = dataclasses.asdict(res.scenario)
     sheets = {
+        "Scenario": pd.DataFrame([(k, json.dumps(v, ensure_ascii=False) if isinstance(v, dict) else v)
+                                  for k, v in cfg.items()], columns=["parametre", "valeur"]),
         "KPIs": pd.DataFrame(list(res.kpis.items()), columns=["KPI", "Valeur"]),
-        "M3_patients": pd.DataFrame(list(res.m3.patients_par_service.items()),
-                                    columns=["service", "patients"]),
+        "M3_services": pd.DataFrame({
+            "service_id": list(res.m3.patients_par_service),
+            "patients": list(res.m3.patients_par_service.values()),
+            "budget_DT": [res.m3.budget_par_service.get(s, 0.0) for s in res.m3.patients_par_service],
+            "demande_vitale_non_couverte": [res.m3.slacks_demande_min.get(s, 0.0) for s in res.m3.patients_par_service],
+        }),
         "M3_heures_equip": df_of(res.m3.heures_equipements_df),
-        "M3_prix_duaux": pd.DataFrame(list(res.m3.prix_duaux.items()),
-                                      columns=["contrainte", "prix_dual"]),
+        "M3_prix_duaux": pd.DataFrame(list(res.m3.prix_duaux.items()), columns=["contrainte", "valeur"]),
         "M1_planning_blocs": df_of(res.m1.planning_blocs_df),
         "M1_planning_personnel": df_of(res.m1.planning_staff_df),
+        "M1_non_planifiees": pd.DataFrame({"acte_id": res.m1.interventions_non_planifiees}),
+        "Lien3_demande": df_of(res.demande_hebdo_df),
         "M2_commandes": df_of(res.m2.commandes_df),
         "M2_stocks": df_of(res.m2.stocks_df),
         "M2_substitutions": df_of(res.m2.substitutions_df),
+        "M2_couts": pd.DataFrame(list(res.m2.decomposition_couts.items()), columns=["poste", "DT"]),
+        "Journal": pd.DataFrame({"etape": res.logs}),
     }
     buf = io.BytesIO()
     with pd.ExcelWriter(buf, engine="openpyxl") as w:
         for name, df in sheets.items():
             df.to_excel(w, sheet_name=name[:31], index=False)
     return buf.getvalue()
+
+
+def comparison_table(scenarios: Dict[str, PipelineResult]) -> pd.DataFrame:
+    return pd.DataFrame({n: r.kpis for n, r in scenarios.items()})

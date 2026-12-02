@@ -1,0 +1,10 @@
+# Python 3.10+ (testé avec 3.14)
+gurobipy>=11.0        # solveur principal (licence académique recommandée)
+highspy>=1.7          # repli automatique si la licence Gurobi est restreinte (2000 var.)
+scipy>=1.11           # extraction de la matrice du modèle (Model.getA) pour le repli
+numpy>=1.26
+pandas>=2.1
+openpyxl>=3.1         # import / export Excel
+plotly>=5.20          # graphiques interactifs (Gantt, stocks, prix duaux)
+streamlit>=1.36       # interface web
+pytest>=8.0           # tests

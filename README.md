@@ -31,8 +31,7 @@
 8. [Solveur : Gurobi, et HiGHS en repli](#8-solveur--gurobi-et-highs-en-repli)
 9. [Tests](#9-tests)
 10. [Structure du dépôt](#10-structure-du-dépôt)
-11. [Intégration des branches : ce qui a été corrigé et ajouté](#11-intégration-des-branches--ce-qui-a-été-corrigé-et-ajouté)
-12. [Limites et pistes](#12-limites-et-pistes)
+11. [Limites et pistes](#11-limites-et-pistes)
 
 ---
 
@@ -353,32 +352,7 @@ hopital-ro-decision-suite/
 
 ---
 
-## 11. Intégration des branches : ce qui a été corrigé et ajouté
-
-Toutes les branches du dépôt (`feat/membre4-mod2-plm`, `feature/module1_plne`, `feature/module3-pl`, `feat/ui-streamlit`, `membre6-dataviz-kpis`, `m6`, `feat/scenarios-qa`) ont été fusionnées dans `dev`. Elles avaient été développées en parallèle contre un socle (`core/`) qui n'existait pas encore.
-
-**Corrigé**
-
-- **Socle manquant.** `core/schemas.py`, `core/data_loader.py` et `core/pipeline.py` sont écrits selon le contrat. Les modules, l'interface et les tests importaient ces fichiers sans qu'ils existent.
-- **Fichiers mal placés.** La branche `m6` avait tout mis à la racine : les fichiers sont déplacés dans `core/`, `viz/`, `tests/` et `data/nominal/`.
-- **Licence Gurobi restreinte.** M1 (plus de 2 000 variables) ne pouvait pas être résolu : ajout du repli HiGHS transparent, de la décomposition exacte et du MIP start.
-- **M3 dégénéré.** Le budget inutilisé partait arbitrairement dans $b_{pharma}$ (jusqu'à 381 k DT en S3) : ajout de la régularisation $\varepsilon$.
-- **KPIs.** Les formules sont réalignées sur le §8.1 du cahier des charges. Les valeurs sont toujours finies et positives.
-- **Absentéisme (S5).** Les heures maximales sont proratisées par les jours d'absence.
-- **Lien 4.** Seules les semaines en rupture de produits chirurgicaux bloquent les électifs, et l'effet est journalisé (rupture avant → après).
-- **Jeu nominal.** Il est recalibré pour que chaque scénario produise l'effet attendu par le cahier des charges : S1 équilibré, S3 en tension sur la cardiologie, S4 avec rupture et rétroaction, S5 avec intérim.
-- **Graphiques.** Palette accessible commune, figure vide explicite, plus de double axe, séparateurs de milliers à la française.
-
-**Ajouté**
-
-- Interface web complète en 6 pages : import et édition des données, scénarios personnalisés, tableau de bord à 5 onglets, comparateur, formulations LaTeX, export Excel et CSV.
-- `run_scenarios.py` pour reproduire tous les résultats du rapport sans interface.
-- Mode simulation rapide (mock) pour présenter l'interface sans solveur.
-- Tests du socle et du solveur (`tests/test_core.py`) et test de l'interface dans un navigateur.
-
----
-
-## 12. Limites et pistes
+## 11. Limites et pistes
 
 - **Données fictives.** Le jeu nominal est réaliste mais inventé. Les résultats illustrent le comportement des modèles, pas un hôpital réel.
 - **M1 sans licence complète.** Avec HiGHS, la composante « blocs » s'arrête parfois à la limite de temps avec un gap de quelques pourcents (statut `SUBOPTIMAL`, affiché). Une licence académique Gurobi ou une limite de temps plus longue le résout.
