@@ -1,0 +1,5 @@
+bloc_id,type_salle,specialites_autorisees,disponible
+BLOC01,Chirurgie,Chirurgie générale;Orthopédie;Urologie,1
+BLOC02,Chirurgie,Chirurgie générale;Gynécologie,1
+BLOC03,Chirurgie,Orthopédie;Urologie;ORL,1
+BLOC04,Endoscopie,Endoscopie;Gastro-entérologie,1
